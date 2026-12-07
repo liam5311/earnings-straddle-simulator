@@ -1,6 +1,6 @@
 # Earnings Straddle Simulator
 
-MSF 8615 Derivatives, Villanova University · Team: [names: teammates fill in, see TEAM_TASKS.md]
+MSF 8615 Derivatives, Villanova University · Team: Liam (liam5311), Temitade (tadeyemi226), Sal Scavello (salscavello)
 
 **Live app:** [earnings-straddle-simulator.streamlit.app](https://earnings-straddle-simulator-9kx6jtsfykzygwbx8tczju.streamlit.app/) · **Demo backup:** [screenshots of every tab (PDF)](docs/demo-backup-screenshots.pdf)
 
@@ -133,13 +133,14 @@ details in `AI_LOG.md`.
 ## Team contributions
 | Name | GitHub username | Main contributions |
 |---|---|---|
-| | | |
-
-*To be completed by Sal Scavello (Task E in [`TEAM_TASKS.md`](TEAM_TASKS.md)).*
+| Liam | liam5311 | Built the app with AI under supervision (`pricing.py`, `earnings.py`, `realized.py`, `data_sources.py`, `app.py`, tests); Task A: AVGO market data snapshot; Task B: greeks checked against Hull's textbook example; Task D: critic review and fixes; demo backup screenshots |
+| Temitade | tadeyemi226 | Task C: DerivaGem implied-volatility check (`test_implied_vol_matches_derivagem`) and README Tests entry |
+| Sal Scavello | salscavello | Task E: team table, AI log entry, ran the examiner practice with the team and logged the report |
 
 **Own-account commits (rubric criterion 7), for reviewers:**
 - Liam (liam5311): [`c491be7` Add AVGO market data snapshot (2026-12-07) and data notes](https://github.com/liam5311/earnings-straddle-simulator/commit/c491be7a3fd0567b141f7b82acc9bb68950d26ab), authored by liam5311 alone.
-- Temitade (tadeyemi226) and Sal Scavello: links to be added with the team table.
+- Temitade (tadeyemi226): [`47bb0be` Add DerivaGem implied vol check](https://github.com/liam5311/earnings-straddle-simulator/commit/47bb0be7bb325b043edbb93e84b27ed234348cc9), authored by tadeyemi226.
+- Sal Scavello (salscavello): link added after this commit
 
 ---
 
