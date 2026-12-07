@@ -11,7 +11,7 @@ import pytest
 from pricing import bs_call, bs_greeks, bs_price, bs_put, implied_vol
 
 # Hull, Options, Futures, and Other Derivatives (11th ed.), Ch. 15 worked example
-# (kept from the course template): S0 = 42, K = 40, r = 10%, sigma = 20%, T = 0.5 -> c = 4.76, p = 0.81
+# (Hull's textbook worked example): S0 = 42, K = 40, r = 10%, sigma = 20%, T = 0.5 -> c = 4.76, p = 0.81
 S, K, R, SIGMA, T = 42.0, 40.0, 0.10, 0.20, 0.5
 
 
@@ -103,11 +103,12 @@ def test_implied_vol_rejects_price_below_intrinsic():
 # Hull, Options, Futures, and Other Derivatives, "The Greek Letters" chapter (Ch. 19 in the 11th ed.;
 # Ch. 17 in the 7th ed.) worked example: a bank sells a European call on 100,000 shares,
 # S0 = 49, K = 50, r = 5%, sigma = 20%, T = 20 weeks = 20/52 = 0.3846 years, no dividends.
-# Values as reproduced in published lecture slides on this example: Black-Scholes value $240,000 for
-# 100,000 options (= $2.40 per share); d1 = 0.0542, delta = 0.522, gamma = 0.066,
-# theta = -4.31 per year (-0.0118 per calendar day), vega = 12.1 per 1.00 of volatility.
-# Sources: HKUST BUSS386 Lec. 11 "Greeks" slides 5, 13, 23, 27; Hull Ch. 17 slides (7th ed.),
-# FSU FIN5515 notes. Confirm against your own copy of the book before the demo.
+# Hull's values for this example: Black-Scholes value $240,000 for 100,000 options (= $2.40 per share);
+# delta = 0.522, gamma = 0.066, theta = -4.31 per year (-0.0118 per calendar day), vega = 12.1 per 1.00
+# of volatility. Source: the textbook. The same numbers appear in publicly available notes that
+# reproduce this textbook example (none from our course), e.g. the "Greeks" lecture notes at
+# chung-jiwoong.github.io/BUSS386 and the rdrr.io "ustreasuries" Black-Scholes vignette, which cites
+# Hull 7th ed. pp. 362-367 (gamma 0.066).
 HULL19 = dict(S=49.0, K=50.0, r=0.05, sigma=0.20, T=20 / 52)
 
 

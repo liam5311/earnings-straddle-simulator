@@ -11,83 +11,94 @@ from earnings import (
 )
 from pricing import bs_call, bs_put
 
-# ---- Hand calculation, using the strikes and premiums of the MSF 8615 option-payoffs worksheet:
-# S = 400, K = 405, call = 17.65, put = 20 (per share), one contract = 100 shares.
-# Straddle debit = 17.65 + 20 = 37.65 per share = $3,765 per straddle.
-# Break-evens = 405 - 37.65 = 367.35 and 405 + 37.65 = 442.65.
-# Implied move = 37.65 / 400 = 9.4125%.
-S0, KW, CW, PW = 400.0, 405.0, 17.65, 20.0
-R, T0 = 0.04, 30 / 365  # assumptions for the tests that need a time to expiry
+# ---- Hand calculations on public market data: the AVGO 310 straddle expiring 2026-12-11, from our
+# Yahoo Finance snapshot (data/yahoo_AVGO-options_2026-12-07.csv), at the mid of bid and ask:
+#   call 310: bid 16.40, ask 16.60 -> mid 16.50;  put 310: bid 16.95, ask 17.15 -> mid 17.05
+#   stock 310.53 (Yahoo, 12:19:28 PM ET), one contract = 100 shares.
+# Straddle debit = 16.50 + 17.05 = 33.55 per share = $3,355 per straddle.
+# Break-evens = 310 - 33.55 = 276.45 and 310 + 33.55 = 343.55.
+# Implied move = 33.55 / 310.53 = 0.10804 (10.80%).
+S0, K, C, P = 310.53, 310.0, 16.50, 17.05
+R, T0 = 0.04, 4 / 365  # r is an assumption; 4 calendar days from 2026-12-07 to 2026-12-11
 
 
-def ws_straddle(contracts=1):
-    return straddle(S0, KW, CW, PW, R, T0, contracts=contracts)
+def avgo_straddle(contracts=1):
+    return straddle(S0, K, C, P, R, T0, contracts=contracts)
+
+
+def test_snapshot_mids_hand_calc():
+    # The mids above, recomputed from the snapshot file itself (the data, not a typed number)
+    import pandas as pd
+    df = pd.read_csv("data/yahoo_AVGO-options_2026-12-07.csv")
+    row = df[(df.expiry == "2026-12-11") & (df.strike == 310)].set_index("kind")
+    assert (row.loc["call", "bid"] + row.loc["call", "ask"]) / 2 == pytest.approx(C)
+    assert (row.loc["put", "bid"] + row.loc["put", "ask"]) / 2 == pytest.approx(P)
 
 
 def test_implied_move_hand_calc():
-    assert implied_move(CW, PW, S0) == pytest.approx(0.094125, abs=1e-12)
+    assert implied_move(C, P, S0) == pytest.approx(0.10804, abs=5e-6)
 
 
 def test_breakevens_hand_calc():
-    assert straddle_strangle_breakevens(KW, KW, CW, PW) == pytest.approx((367.35, 442.65), abs=1e-9)
+    assert straddle_strangle_breakevens(K, K, C, P) == pytest.approx((276.45, 343.55), abs=1e-9)
 
 
 def test_entry_cost_per_contract_hand_calc():
-    assert entry_cost(ws_straddle()) == pytest.approx(3765.0)
-    assert entry_cost(ws_straddle(-2)) == pytest.approx(-7530.0)  # short 2 straddles = credit
+    assert entry_cost(avgo_straddle()) == pytest.approx(3355.0)
+    assert entry_cost(avgo_straddle(-2)) == pytest.approx(-6710.0)  # short 2 straddles = credit
 
 
 def test_payoff_and_profit_hand_calc():
-    legs = ws_straddle()
-    # S_T = 425: call pays 20, put pays 0 -> payoff 20/share = $2,000; profit 2000 - 3765 = -1765
-    assert payoff_at_expiry(legs, 425) == pytest.approx(2000.0)
-    assert profit_at_expiry(legs, 425) == pytest.approx(-1765.0)
-    # S_T = 380: put pays 25 -> $2,500; profit -1265
-    assert profit_at_expiry(legs, 380) == pytest.approx(-1265.0)
+    legs = avgo_straddle()
+    # S_T = 330: call pays 20, put pays 0 -> payoff 20/share = $2,000; profit 2000 - 3355 = -1355
+    assert payoff_at_expiry(legs, 330) == pytest.approx(2000.0)
+    assert profit_at_expiry(legs, 330) == pytest.approx(-1355.0)
+    # S_T = 300: put pays 10 -> $1,000; profit -2355
+    assert profit_at_expiry(legs, 300) == pytest.approx(-2355.0)
     # Break-evens give zero profit; the worst case is at the strike, losing the whole debit
-    assert profit_at_expiry(legs, [367.35, 442.65]) == pytest.approx([0.0, 0.0], abs=1e-9)
-    assert profit_at_expiry(legs, KW) == pytest.approx(-3765.0)
+    assert profit_at_expiry(legs, [276.45, 343.55]) == pytest.approx([0.0, 0.0], abs=1e-9)
+    assert profit_at_expiry(legs, K) == pytest.approx(-3355.0)
 
 
 def test_long_plus_short_is_zero():
     # Identity: a long and a short of the same position net to zero everywhere
-    long_, short_ = ws_straddle(1), ws_straddle(-1)
-    grid = np.linspace(300, 500, 21)
+    long_, short_ = avgo_straddle(1), avgo_straddle(-1)
+    grid = np.linspace(250, 370, 21)
     assert np.allclose(profit_at_expiry(long_ + short_, grid), 0.0)
     assert scenario_pnl(long_ + short_, S0, 0.07, -0.2, 1, R, T0) == pytest.approx(0.0, abs=1e-8)
 
 
 def test_strangle_breakevens_and_validation():
-    # Hand calc: put 380 @ 5, call 420 @ 6 -> debit 11 -> break-evens 369 and 431
-    assert straddle_strangle_breakevens(380, 420, 6, 5) == pytest.approx((369, 431))
-    legs = strangle(S0, 380, 420, 6.0, 5.0, R, T0)
-    assert profit_at_expiry(legs, [369, 431, 400]) == pytest.approx([0, 0, -1100], abs=1e-9)
+    # Hand calc with our own round numbers: put 290 @ 8, call 330 @ 9 -> debit 17 -> break-evens 273 and 347
+    assert straddle_strangle_breakevens(290, 330, 9, 8) == pytest.approx((273, 347))
+    legs = strangle(S0, 290, 330, 9.0, 8.0, R, T0)
+    assert profit_at_expiry(legs, [273, 347, 310]) == pytest.approx([0, 0, -1700], abs=1e-9)
     with pytest.raises(ValueError):
-        strangle(S0, 420, 380, 6.0, 5.0, R, T0)
+        strangle(S0, 330, 290, 9.0, 8.0, R, T0)
 
 
 def test_no_move_no_vol_change_no_time_is_zero_pnl():
     # Identity: entry IVs are backed out of the premiums, so the model value at entry equals the cost
-    assert scenario_pnl(ws_straddle(), S0, 0.0, 0.0, 0.0, R, T0) == pytest.approx(0.0, abs=1e-4)
+    assert scenario_pnl(avgo_straddle(), S0, 0.0, 0.0, 0.0, R, T0) == pytest.approx(0.0, abs=1e-4)
 
 
 def test_scenario_at_expiry_equals_expiry_profit():
     # Two separate code paths must agree: repricing with no time left = payoff - cost
-    legs = ws_straddle()
+    legs = avgo_straddle()
     for move in (-0.12, -0.03, 0.0, 0.05, 0.15):
         assert scenario_pnl(legs, S0, move, -0.3, T0 * 365, R, T0) == pytest.approx(
             profit_at_expiry(legs, S0 * (1 + move)), abs=1e-9)
 
 
 def test_breakeven_moves_at_expiry_match_hand_calc():
-    legs = ws_straddle()
+    legs = avgo_straddle()
     roots = breakeven_moves(legs, S0, 0.0, T0 * 365, R, T0)
-    assert roots == pytest.approx([367.35 / 400 - 1, 442.65 / 400 - 1], abs=1e-9)
+    assert roots == pytest.approx([276.45 / 310.53 - 1, 343.55 / 310.53 - 1], abs=1e-9)
 
 
 def test_iv_crush_raises_the_move_needed():
     # Direction: a lower post-earnings IV makes the straddle worth less, so a bigger move is needed
-    legs = ws_straddle()
+    legs = avgo_straddle()
     no_crush = breakeven_moves(legs, S0, 0.0, 1, R, T0)
     crush = breakeven_moves(legs, S0, -0.25, 1, R, T0)
     assert crush[0] < no_crush[0] and crush[1] > no_crush[1]
@@ -95,9 +106,9 @@ def test_iv_crush_raises_the_move_needed():
 
 def test_pnl_rises_with_vol_for_long_and_falls_for_short():
     # Direction: long options have positive vega
-    grid_long = pnl_grid(ws_straddle(), S0, [0.0, 0.05], [-0.3, -0.1, 0.0], 1, R, T0)
+    grid_long = pnl_grid(avgo_straddle(), S0, [0.0, 0.05], [-0.3, -0.1, 0.0], 1, R, T0)
     assert (np.diff(grid_long.values, axis=0) > 0).all()
-    grid_short = pnl_grid(ws_straddle(-1), S0, [0.0, 0.05], [-0.3, -0.1, 0.0], 1, R, T0)
+    grid_short = pnl_grid(avgo_straddle(-1), S0, [0.0, 0.05], [-0.3, -0.1, 0.0], 1, R, T0)
     assert (np.diff(grid_short.values, axis=0) < 0).all()
 
 
@@ -119,9 +130,9 @@ def test_directional_call_can_lose_on_a_correct_call():
 
 def test_attribution_small_move_matches_full_reprice():
     # Another method: for a small move the greek (Taylor) approximation must be close to full repricing
-    parts = pnl_attribution(ws_straddle(), S0, 0.002, -0.005, 0.0, R, T0)
+    parts = pnl_attribution(avgo_straddle(), S0, 0.002, -0.005, 0.0, R, T0)
     assert parts["residual"] == pytest.approx(0.0, abs=0.5)  # dollars per contract
-    assert parts["full_reprice"] == pytest.approx(scenario_pnl(ws_straddle(), S0, 0.002, -0.005, 0.0, R, T0))
+    assert parts["full_reprice"] == pytest.approx(scenario_pnl(avgo_straddle(), S0, 0.002, -0.005, 0.0, R, T0))
 
 
 def test_atm_straddle_is_long_gamma_and_vega_and_short_theta():
@@ -133,13 +144,14 @@ def test_atm_straddle_is_long_gamma_and_vega_and_short_theta():
 def test_position_greek_units_match_finite_differences():
     # Another method (added after the critic review): bump-and-reprice the whole position.
     # vega_per_pt = $ change for +1 vol point; theta_per_day = $ change for one calendar day.
-    legs = ws_straddle(2)
+    legs = avgo_straddle(2)
     g = position_greeks(legs, S0, R, T0)
     v = lambda **kw: E_value(legs, **kw)  # noqa: E731
     assert g["vega_per_pt"] == pytest.approx((v(shift=0.005) - v(shift=-0.005)), rel=1e-3)
     assert g["delta"] == pytest.approx((v(S=S0 + 0.01) - v(S=S0 - 0.01)) / 0.02, rel=1e-4)
-    one_day = v(T=T0 - 1 / 365) - v()
-    assert g["theta_per_day"] == pytest.approx(one_day, rel=0.03)  # instantaneous vs one-day change
+    h = 0.001 / 365  # a thousandth of a day, so the check is of the instantaneous rate
+    per_day = (v(T=T0 - h) - v(T=T0 + h)) / (2 * h) / 365
+    assert g["theta_per_day"] == pytest.approx(per_day, rel=1e-4)
 
 
 def E_value(legs, S=S0, T=T0, shift=0.0):
@@ -203,7 +215,7 @@ def test_bad_inputs_rejected():
     with pytest.raises(ValueError):
         make_leg("call", 100, 0.0, 100, 0.04, 0.1)
     with pytest.raises(ValueError):
-        scenario_pnl(ws_straddle(), S0, -1.0, 0, 1, R, T0)
+        scenario_pnl(avgo_straddle(), S0, -1.0, 0, 1, R, T0)
     with pytest.raises(ValueError):
         implied_move(1, 1, 0)
     # a premium below intrinsic value cannot be priced
