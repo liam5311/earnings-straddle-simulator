@@ -9,7 +9,7 @@ committing for you earns 0. Check that your username shows up under **Commits** 
 | A. Real market data snapshot (AVGO) and data notes | **Done** (`data/`, commit by liam5311) | Liam |
 | B. Textbook check of the greeks (Hull, Greek Letters example) | **Done** (`tests/test_pricing.py`) | Liam |
 | D. Critic review and fixes | **Done** (AI_LOG.md section 2; 11 findings, 9 fixed with tests) | Liam |
-| C. DerivaGem check of an implied volatility | **Open** | Teammate 1: ________ |
+| C. DerivaGem check of an implied volatility | **Done** (`tests/test_pricing.py`, commit by tadeyemi226 | Temitade |
 | E. Team table, AI log rows and examiner practice | **Open** | Teammate 2: ________ |
 
 Before you start: accept the repository invitation (email or github.com/notifications).
