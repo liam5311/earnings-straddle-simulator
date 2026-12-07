@@ -124,3 +124,9 @@ def test_greeks_match_hull_greeks_example():
     assert g["vega"] == pytest.approx(12.1, abs=0.05)        # per 1.00 change in sigma (Hull's units)
     assert g["theta"] == pytest.approx(-4.31, abs=0.005)     # per YEAR (Hull's units)
     assert g["theta"] / 365 == pytest.approx(-0.0118, abs=0.00005)  # per calendar day, as the app shows it
+
+
+# DerivaGem 4.00a, Black-Scholes European call: S = 309.31, K = 310, r = 4%, T = 4/365,
+# price 16.50 (AVGO 2026-12-11 310 call, mid, from data/yahoo_AVGO-options_2026-12-07.csv) -> IV = 129.85%
+def test_implied_vol_matches_derivagem():
+    assert implied_vol(16.50, "call", 309.31, 310, 0.04, 4 / 365) == pytest.approx(1.2985, abs=0.001)
