@@ -140,7 +140,7 @@ details in `AI_LOG.md`.
 **Own-account commits (rubric criterion 7), for reviewers:**
 - Liam (liam5311): [`c491be7` Add AVGO market data snapshot (2026-12-07) and data notes](https://github.com/liam5311/earnings-straddle-simulator/commit/c491be7a3fd0567b141f7b82acc9bb68950d26ab), authored by liam5311 alone.
 - Temitade (tadeyemi226): [`47bb0be` Add DerivaGem implied vol check](https://github.com/liam5311/earnings-straddle-simulator/commit/47bb0be7bb325b043edbb93e84b27ed234348cc9), authored by tadeyemi226.
-- Sal Scavello (salscavello): link added after this commit
+Sal Scavello (salscavello): [`5bfa2d8` Fill in team table and contributions](https://github.com/liam5311/earnings-straddle-simulator/commit/5bfa2d8552d5811f2e1dce2f8a8434133676d4c9), authored by salscavello.
 
 ---
 
