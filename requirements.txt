@@ -3,3 +3,4 @@ numpy>=1.26
 pandas>=2.2
 altair>=5.0
 pytest>=8.0
+yfinance>=0.2.60

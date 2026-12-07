@@ -1,42 +1,89 @@
-# [App name]
+# Earnings Straddle Simulator
 
-MSF 8615 Derivatives, Villanova University · Team: [names]
+MSF 8615 Derivatives, Villanova University · Team: [names: teammates fill in, see TEAM_TASKS.md]
 
 **Live app:** [Streamlit link, once deployed]
 
-> **Using this template.** On this page, click **Use this template → Create a new repository**
-> (one per team), then invite your teammates. Work in that new repository, not here: a Codespace
-> opened on the template itself saves your commits as a fork of the template, which is public.
-> Then replace every [bracketed] placeholder below and delete this note.
-
 ## The question
-[One or two sentences: what decision, calculation, or risk does the app help a user understand?]
+**Why can an option lose money even when the stock moves in the predicted direction?**
+Before an earnings announcement, option prices include the expected jump, so implied volatility (IV)
+is high. After the news, IV collapses (the *IV crush*). The app shows how big the move has to be,
+in either direction, before a straddle, a strangle or a single call or put makes money, and how that
+compares with the stock's past earnings moves.
 
 ## Inputs and outputs
-- **Inputs:** [what the user enters or uploads]
-- **Outputs:** [numbers, charts, and what they mean]
+- **Inputs:** a stock price and call/put prices (typed in, from a dated snapshot in `data/`, or live
+  delayed quotes from Yahoo Finance); the earnings date and whether it is before the open (BMO) or
+  after the close (AMC); the expiration; strategy (straddle or strangle), long or short, number of
+  contracts; the risk-free rate and dividend yield (assumptions); and the scenario: days until we value
+  the position and the change in IV (vol points).
+- **Outputs:**
+  1. *Implied move*: ATM straddle price ÷ stock price, break-evens at expiration, each leg's IV, the
+     position's cost, delta, gamma, vega (\$ per vol point) and theta (\$ per day), and a model
+     estimate of the IV crush.
+  2. *Payoff*: profit at expiration vs. value right after earnings, with and without the IV crush.
+  3. *IV-crush grid*: P&L for every combination of stock move and IV change, plus break-even moves.
+  4. *Right direction, still lost*: a single ATM call or put; P&L split into the stock-move (delta and
+     gamma), IV (vega) and time (theta) pieces, and the move needed to break even after the crush.
+  5. *Implied vs. realized*: past earnings-day moves (close to close) against today's implied move.
 
 ## Data
-[Where each file in `data/` comes from, when it was saved, and what is observed versus assumed.]
+Every number shown is either observed (from a dated file or live quotes), a model output, or a
+labelled assumption/scenario. The default inputs are **hypothetical** and labelled as such on screen.
 
 | File in `data/` | Source | Date and time saved | Terms of use: can it be public? |
 |---|---|---|---|
-| | | | |
+| [`yahoo_AVGO-options_YYYY-MM-DD.csv`: teammate adds, see TEAM_TASKS.md] | Yahoo Finance via `yfinance`, delayed ~15 min | [UTC time in the file] | [team to check Yahoo's terms; small educational snapshot] |
+| [`yahoo_AVGO-prices_YYYY-MM-DD.csv`] | Yahoo Finance daily closes (split-adjusted, not dividend-adjusted) | | |
+| [`yahoo_AVGO-earnings_YYYY-MM-DD.csv`] | Yahoo Finance earnings dates; BMO/AMC **checked against the company's press releases** | | |
 
-- Save market data as dated files, for example `cboe_spx-options_2026-10-20.csv`, and show the date
-  on screen.
-- Licensed data (Bloomberg, FactSet, Risk.net, WRDS, ...) does not go into a public repository or
-  into AI tools. Keep it in `data/licensed/` (ignored by git) and run your code on it yourself.
-- Hypothetical inputs and stress scenarios are fine. Label them as such.
+- Save a snapshot with `python scripts/save_snapshot.py AVGO` (needs internet; a Codespace or your
+  laptop). In the live app, **Download this snapshot** gives the same three files.
+- Prices used are the **mid** of bid and ask. If there is no valid bid/ask, the last trade is used
+  and flagged in the *Quotes used* table.
+- Licensed data (Bloomberg, FactSet, Risk.net, WRDS, ...) does not go into this public repository or
+  into AI tools. Keep it in `data/licensed/` (ignored by git) and run the app on it locally.
 
 ## Method
-[Formulas and model assumptions, in plain English. Cite the textbook section.]
+Textbook: Hull, *Options, Futures, and Other Derivatives* (11th ed.), Ch. 15 (Black-Scholes-Merton),
+Ch. 19 (the Greek letters), Ch. 13 (trading strategies: straddles and strangles).
+- **Implied move** = (ATM call + ATM put) / S, in the first expiration after earnings. For an ATM
+  straddle the price equals the expected absolute move to expiry (tested numerically).
+- **Break-evens at expiration**: K_put − D and K_call + D, with D = call + put paid per share.
+- **Implied volatility** of each option: backed out of its price with Black-Scholes-Merton (bisection).
+- **Scenarios**: move the stock by x%, shift every IV by the same number of vol points, take away the
+  days that pass, reprice with Black-Scholes-Merton. P&L = new value − cost. At expiry, value = payoff.
+- **IV-crush estimate (model)**: two expirations after earnings contain the same earnings-day jump:
+  σ₁²T₁ = σ_base²T₁ + s_E² and σ₂²T₂ = σ_base²T₂ + s_E². Solving gives the "normal" volatility
+  σ_base (where IV should fall to after the news) and the jump size s_E. Expected |jump| = s_E·√(2/π).
+- **Greek attribution**: ΔP&L ≈ Δ·dS + ½Γ·dS² + vega·dσ + θ·dt, shown next to full repricing.
+- **Realized moves**: BMO → previous close to close on the earnings date; AMC → close on the earnings
+  date to the next close.
+- **Units**: \$ per share for prices and strikes; \$ per position (× 100 shares × contracts) for P&L and
+  greeks; rates and vols as annual decimals in code (percent on screen); time in calendar days / 365.
 
 ## Tests
-Run `pytest`. Each test compares the code with a number checked independently:
-- `tests/test_pricing.py`: Black-Scholes prices match Hull's Chapter 15 example; put-call parity holds.
+Run `pytest` (55 tests; GitHub Actions runs them on every push). Each test names its independent reference:
+- `tests/test_pricing.py`: Black-Scholes prices match Hull's Ch. 15 example (c = 4.76, p = 0.81);
+  put-call parity with and without dividends; call price matches a 1,000,000-path Monte Carlo
+  (within 4 standard errors); every greek matches bump-and-reprice finite differences; call and put
+  share gamma and vega; implied vol recovers known sigmas; prices below intrinsic value are rejected.
+- `tests/test_earnings.py`: **hand calculations** from the course worksheet numbers (S = 400,
+  K = 405, call 17.65, put 20): straddle cost \$3,765, break-evens 367.35 / 442.65, implied move
+  9.4125%, payoffs at 425 and 380; strangle break-evens by hand; identities (long + short = 0, zero
+  move/vol/time = zero P&L, repricing at expiry = payoff); direction checks (IV crush widens the
+  break-evens; long P&L rises with IV); the central claim (a call can lose when the stock rises 3%
+  if IV falls 60 points); attribution vs. full repricing for a small move; ATM straddle = expected
+  absolute move by numerical integration; IV-crush decomposition recovers known inputs.
+- `tests/test_realized.py`: BMO/AMC windows on a small **synthetic** price series (hand-checkable,
+  weekend skipped); summary statistics by hand; data helpers (mid price, ATM strike, expiry choice,
+  BMO/AMC from the announcement time); snapshot save/load round trip.
+- `tests/test_app.py`: the page runs headless with no errors, shows the hypothetical warning, and
+  shows an error (not numbers) when dates are out of order.
 
-The agent skill in `.agents/skills/check-the-numbers/` tells coding agents how to add checks like these.
+**Tolerances.** Closed-form identities: 1e-9. Hull's 2-decimal values: ±0.005. Monte Carlo: 4 standard errors.
+**What the tests cannot establish:** that Yahoo's quotes are right or fresh, that Black-Scholes is the
+right model for an earnings jump, or that the future IV crush will match the model estimate.
 
 ## How to run
 In a GitHub Codespace, or in VS Code on your laptop (first follow
@@ -46,14 +93,23 @@ pip install -r requirements.txt
 pytest
 streamlit run app.py
 ```
-New to Streamlit? [`docs/streamlit.md`](docs/streamlit.md) explains how an app works (the script
-reruns from top to bottom on every click), with caching, layout and deployment.
 
 ## Limitations
-[What the app cannot tell you. Which inputs are scenarios rather than observed prices?]
+- **Model:** Black-Scholes-Merton with European exercise. Listed US stock options are American; for
+  short-dated options with no dividend before expiry the difference is small, but not zero for puts.
+- **One IV change for all options.** In reality the crush is larger for the nearest expiration and
+  differs by strike (the smile).
+- **Mid prices.** Real trades happen near the ask (buying) and the bid (selling); around earnings the
+  spread can be several percent of the option price, which the P&L here ignores.
+- **The IV-crush estimate is a model**: it assumes the normal volatility is the same in both expirations.
+- **Past moves are not a forecast**, and comparing them with *today's* implied move is only a rough
+  guide unless the file includes the implied move at each past date.
+- Delayed quotes; no transaction costs, margin or early assignment for short positions.
 
 ## AI use
-[Short summary. Details in `AI_LOG.md`.]
+Built with AI assistance (Claude, by Anthropic) under the rules in `AGENTS.md`: formulas in modules,
+tests against independent references, every assumption labelled. Every member reviewed the formulas;
+details in `AI_LOG.md`.
 
 ## Team contributions
 | Name | GitHub username | Main contributions |
@@ -62,38 +118,28 @@ reruns from top to bottom on every click), with caching, layout and deployment.
 
 ---
 
-## Project objective: explain and verify
-The team can explain what the app computes, why the method fits the question, and how each
-displayed number was verified, and every member presents part of the group demo. The team is
-responsible for the output, whoever or whatever wrote the code. The evidence: tests against
-independent numbers (`tests/`) and `AI_LOG.md` (AI use, the critic's review, examiner practice),
-scored against [`RUBRIC.md`](RUBRIC.md). Every member also makes at least one commit under their
-own GitHub account (criterion 7).
-
 ## Files in this repository
 | File | Who uses it | What it is for |
 |---|---|---|
 | `README.md` | You | This page: the question, data, method, checks, limitations and team |
+| `TEAM_TASKS.md` | You | Who does which piece before the demo (each member's own commit) |
 | `AI_LOG.md` | You | How you used AI, the critic's findings and your fixes, and examiner practice |
 | `RUBRIC.md` | You read it | How the app is graded |
-| `AGENTS.md` | The agent | Standing rules it reads every session. Add a rule when it repeats a mistake |
-| `PLAN.md` | The agent | Notes on the current task, so a new session can pick up where the last one stopped |
-| `app.py`, `pricing.py`, `tests/`, `data/` | Code | The page, the formulas, the checks, the dated data files |
+| `AGENTS.md` | The agent | Standing rules it reads every session |
+| `PLAN.md` | The agent | Notes on the current task |
+| `app.py` | Code | The Streamlit page (interface only) |
+| `pricing.py` | Code | Black-Scholes prices, greeks, implied vol |
+| `earnings.py` | Code | Straddles, strangles, scenarios, IV crush, attribution |
+| `realized.py` | Code | Past earnings moves |
+| `data_sources.py`, `scripts/save_snapshot.py` | Code | Dated snapshots and live Yahoo quotes |
+| `tests/` | Code | The checks |
 | `docs/` | You, when needed | Guides: [laptop setup](docs/local-setup.md), [coding agents](docs/agent-setup.md), [Streamlit](docs/streamlit.md), [git as a team](docs/git-and-teamwork.md) |
 
-To read a `.md` file with its formatting: on github.com, click it. In a Codespace, right-click it
-and choose **Open Preview** (Ctrl+Shift+V).
-
 ## Working with agents
-Set up the agent you want with [`docs/agent-setup.md`](docs/agent-setup.md): GitHub Copilot (free
-for students), Antigravity CLI, Codex or Claude Code. All of them read `AGENTS.md`. Use each tool's
-built-in plan mode to plan a step. Two review helpers live in `.github/agents/`:
+All agents read `AGENTS.md`. Two review helpers live in `.github/agents/`:
 - `critic`: adversarial review in a new session; cannot edit files; findings go in `AI_LOG.md`
 - `examiner`: asks practice questions for the group demo and scores them against `RUBRIC.md`
 
-In Copilot, pick them from the agent menu. In other tools, start a new session and ask the agent
-to read the file and follow it (`docs/agent-setup.md` has the prompt).
-
 ## Working as a team
 See [`docs/git-and-teamwork.md`](docs/git-and-teamwork.md): pull before you start, one owner per
-file, push when a piece of work is done, and what to do when git reports a merge conflict.
+file, push when a piece of work is done.

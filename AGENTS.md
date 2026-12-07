@@ -8,7 +8,11 @@ and current. When an agent makes the same mistake twice, add a rule here.
 - Teams have 3-5 students. Each member needs at least one own-account commit visible on GitHub.
 - Read RUBRIC.md for assessment criteria. Do not alter it to improve a score.
 - MSF 8615 Derivatives (Villanova) student team project, built with Streamlit.
-- App: [one sentence: what question does the app help a user answer?]
+- App: an earnings straddle/strangle simulator that answers "why can an option lose money even when the
+  stock moves in the predicted direction?" (implied move, break-evens, greeks, IV-crush scenarios,
+  implied vs. realized earnings moves).
+- Modules: `pricing.py` (Black-Scholes, greeks, implied vol), `earnings.py` (strategies, scenarios,
+  IV crush), `realized.py` (past earnings moves), `data_sources.py` (snapshots and yfinance).
 - Users: classmates and recruiters. Explain every result in plain English on screen.
 
 ## Structure
