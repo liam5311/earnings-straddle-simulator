@@ -97,3 +97,30 @@ def test_implied_vol_rejects_price_below_intrinsic():
         implied_vol(4.0, "call", 110, 105, 0.0, 0.1)
     with pytest.raises(ValueError):
         implied_vol(0.0, "put", 100, 100, 0.0, 0.1)
+
+
+# ---- Textbook check of the greeks (TEAM_TASKS.md, Task B)
+# Hull, Options, Futures, and Other Derivatives, "The Greek Letters" chapter (Ch. 19 in the 11th ed.;
+# Ch. 17 in the 7th ed.) worked example: a bank sells a European call on 100,000 shares,
+# S0 = 49, K = 50, r = 5%, sigma = 20%, T = 20 weeks = 20/52 = 0.3846 years, no dividends.
+# Values as reproduced in published lecture slides on this example: Black-Scholes value $240,000 for
+# 100,000 options (= $2.40 per share); d1 = 0.0542, delta = 0.522, gamma = 0.066,
+# theta = -4.31 per year (-0.0118 per calendar day), vega = 12.1 per 1.00 of volatility.
+# Sources: HKUST BUSS386 Lec. 11 "Greeks" slides 5, 13, 23, 27; Hull Ch. 17 slides (7th ed.),
+# FSU FIN5515 notes. Confirm against your own copy of the book before the demo.
+HULL19 = dict(S=49.0, K=50.0, r=0.05, sigma=0.20, T=20 / 52)
+
+
+def test_price_matches_hull_greeks_example():
+    p = HULL19
+    assert bs_call(p["S"], p["K"], p["r"], p["sigma"], p["T"]) * 100_000 == pytest.approx(240_000, abs=500)
+
+
+def test_greeks_match_hull_greeks_example():
+    p = HULL19
+    g = bs_greeks("call", p["S"], p["K"], p["r"], p["sigma"], p["T"])
+    assert g["delta"] == pytest.approx(0.522, abs=0.0005)
+    assert g["gamma"] == pytest.approx(0.066, abs=0.0005)
+    assert g["vega"] == pytest.approx(12.1, abs=0.05)        # per 1.00 change in sigma (Hull's units)
+    assert g["theta"] == pytest.approx(-4.31, abs=0.005)     # per YEAR (Hull's units)
+    assert g["theta"] / 365 == pytest.approx(-0.0118, abs=0.00005)  # per calendar day, as the app shows it

@@ -7,10 +7,10 @@ import pandas as pd
 import pytest
 
 from data_sources import (
-    first_expiry_after, load_events, load_option_snapshot, load_prices, nearest_strike,
-    quote_mid, save_snapshot, timing_from_timestamp,
+    first_expiry_after, list_snapshots, load_events, load_option_snapshot, load_prices, nearest_strike,
+    quote_mid, save_snapshot, snapshot_date, timing_from_timestamp,
 )
-from realized import compare_with_implied, reaction_window, realized_moves
+from realized import compare_with_implied, first_reaction_day, reaction_window, realized_moves
 
 # Thu 2026-01-08 .. Tue 2026-01-13; the weekend (10th, 11th) is absent, as in real data
 CLOSES = pd.Series(
@@ -111,3 +111,40 @@ def test_load_events_rejects_bad_timing(tmp_path):
     p.write_text("date,timing\n2026-01-09,noon\n")
     with pytest.raises(ValueError):
         load_events(p)
+
+
+# ---- fixes for the critic's findings (AI_LOG.md, section 2)
+
+def test_first_reaction_day_skips_the_weekend():
+    # Calendar check: Fri 2026-12-11 after the close -> first reaction close is Mon 2026-12-14
+    assert str(first_reaction_day("2026-12-11", "AMC")) == "2026-12-14"
+    assert str(first_reaction_day("2026-12-09", "AMC")) == "2026-12-10"  # Wed -> Thu
+    assert str(first_reaction_day("2026-12-09", "BMO")) == "2026-12-09"
+    with pytest.raises(ValueError):
+        first_reaction_day("2026-12-09", "noon")
+
+
+def test_snapshot_date_uses_new_york_time():
+    # 01:30 UTC on Dec 8 is 8:30 pm on Mon Dec 7 in New York (EST = UTC-5)
+    assert str(snapshot_date("2026-12-08 01:30 UTC")) == "2026-12-07"
+    assert str(snapshot_date("2026-12-07 17:19 UTC")) == "2026-12-07"
+
+
+def test_save_snapshot_names_files_by_new_york_date(tmp_path):
+    live = {"snapshot_utc": "2026-12-08 01:30 UTC",
+            "options": pd.DataFrame(columns=["ticker"]), "closes": CLOSES,
+            "events": pd.DataFrame({"date": ["2026-01-09"], "timing": ["AMC"]})}
+    assert save_snapshot("x", live, tmp_path)[0].name == "yahoo_X-options_2026-12-07.csv"
+
+
+def test_duplicate_earnings_dates_count_once(tmp_path):
+    p = tmp_path / "ev.csv"
+    p.write_text("date,timing\n2026-09-03,AMC\n2026-09-03,AMC\n2026-06-04,AMC\n")
+    ev = load_events(p)
+    assert len(ev) == 2 and list(ev["date"].dt.strftime("%m-%d")) == ["06-04", "09-03"]
+
+
+def test_snapshots_sorted_by_date_not_ticker(tmp_path):
+    for name in ["yahoo_ORCL-options_2026-11-01.csv", "yahoo_AVGO-options_2026-12-20.csv"]:
+        (tmp_path / name).write_text("x")
+    assert list_snapshots("options", tmp_path)[0].name == "yahoo_AVGO-options_2026-12-20.csv"

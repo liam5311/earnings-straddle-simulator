@@ -7,7 +7,7 @@ import pytest
 from earnings import (
     Leg, breakeven_moves, entry_cost, event_std_from_move, ex_earnings_vol, implied_move,
     make_leg, payoff_at_expiry, pnl_attribution, pnl_grid, position_greeks, profit_at_expiry,
-    scenario_pnl, straddle, straddle_strangle_breakevens, strangle, term_structure_event,
+    parity_spot, scenario_pnl, straddle, straddle_strangle_breakevens, strangle, term_structure_event,
 )
 from pricing import bs_call, bs_put
 
@@ -104,7 +104,8 @@ def test_pnl_rises_with_vol_for_long_and_falls_for_short():
 def test_directional_call_can_lose_on_a_correct_call():
     # The app's central question. HYPOTHETICAL inputs (not market data): S = 100, K = 100,
     # 7 days to expiry, r = 4%, call priced at IV = 90% (an earnings premium). Hand-checkable
-    # with any Black-Scholes calculator (e.g. DerivaGem): the call costs about $5.01.
+    # with any Black-Scholes calculator (e.g. DerivaGem): the call costs about $5.01. The critic
+    # recomputed both prices with a separate Black-Scholes implementation: 5.006 and 3.547.
     S, K, T, r = 100.0, 100.0, 7 / 365, 0.04
     premium = bs_call(S, K, r, 0.90, T)
     leg = make_leg("call", K, premium, S, r, T)
@@ -127,6 +128,23 @@ def test_atm_straddle_is_long_gamma_and_vega_and_short_theta():
     g = position_greeks(straddle(100, 100, bs_call(100, 100, 0, 0.5, 0.1), bs_put(100, 100, 0, 0.5, 0.1), 0, 0.1), 100, 0, 0.1)
     assert g["gamma"] > 0 and g["vega_per_pt"] > 0 and g["theta_per_day"] < 0
     assert abs(g["delta"]) < 20  # roughly delta-neutral: |delta| well under 100 shares
+
+
+def test_position_greek_units_match_finite_differences():
+    # Another method (added after the critic review): bump-and-reprice the whole position.
+    # vega_per_pt = $ change for +1 vol point; theta_per_day = $ change for one calendar day.
+    legs = ws_straddle(2)
+    g = position_greeks(legs, S0, R, T0)
+    v = lambda **kw: E_value(legs, **kw)  # noqa: E731
+    assert g["vega_per_pt"] == pytest.approx((v(shift=0.005) - v(shift=-0.005)), rel=1e-3)
+    assert g["delta"] == pytest.approx((v(S=S0 + 0.01) - v(S=S0 - 0.01)) / 0.02, rel=1e-4)
+    one_day = v(T=T0 - 1 / 365) - v()
+    assert g["theta_per_day"] == pytest.approx(one_day, rel=0.03)  # instantaneous vs one-day change
+
+
+def E_value(legs, S=S0, T=T0, shift=0.0):
+    from earnings import position_value
+    return position_value(legs, S, R, T, 0.0, shift)
 
 
 def test_atm_straddle_price_approximates_expected_absolute_move():
@@ -197,3 +215,13 @@ def test_leg_is_immutable():
     leg = Leg("call", 100, 5, 0.5, 1)
     with pytest.raises(Exception):
         leg.qty = 2
+
+
+def test_parity_spot_recovers_the_stock_price():
+    # Identity (put-call parity): price a call and put at a known S, then parity gives S back
+    S, K, r, sig, T, q = 309.31, 310.0, 0.04, 1.3, 4 / 365, 0.01
+    c, p = bs_call(S, K, r, sig, T, q), bs_put(S, K, r, sig, T, q)
+    assert parity_spot(c, p, K, r, T, q) == pytest.approx(S, abs=1e-9)
+    # Hand calc with the AVGO snapshot mids (2026-12-07): c = 16.50, p = 17.05, K = 310, r = 4%, 4 days:
+    # S = 16.50 - 17.05 + 310 e^(-0.04 x 4/365) = -0.55 + 309.864 = 309.31
+    assert parity_spot(16.50, 17.05, 310, 0.04, 4 / 365) == pytest.approx(309.31, abs=0.005)
