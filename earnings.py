@@ -75,6 +75,19 @@ def implied_move(call_px: float, put_px: float, S: float) -> float:
     return (call_px + put_px) / S
 
 
+def parity_spot(call_px: float, put_px: float, K: float, r: float, T: float, q: float = 0.0) -> float:
+    """Stock price implied by put-call parity from a call and a put on the same strike and expiry.
+
+    c - p = S e^(-qT) - K e^(-rT)  ->  S = (c - p + K e^(-rT)) e^(qT).
+    Useful when the option quotes are delayed relative to the stock price (Yahoo: 15 minutes),
+    because it puts the stock price on the same clock as the options. European approximation.
+    """
+    from math import exp
+    if T <= 0 or K <= 0:
+        raise ValueError("T and K must be positive")
+    return (call_px - put_px + K * exp(-r * T)) * exp(q * T)
+
+
 def event_std_from_move(move: float) -> float:
     """Convert an expected absolute move into a standard deviation, assuming a normal move.
 

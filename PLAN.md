@@ -16,17 +16,16 @@ every member's own commit, critic and examiner logged in AI_LOG.md.
 - 2026-12-07: One parallel IV shift for all options (simple, labelled as a limitation).
 - 2026-12-07: IV-crush default from the term structure of two expirations (first idea, using the whole
   straddle as the event, double-counted normal volatility and gave a -87 point crush; replaced).
-- 2026-12-07: Data: Yahoo Finance via yfinance (live, delayed) plus dated snapshots; hypothetical
-  defaults clearly labelled. Demo ticker AVGO (reports Dec 9 after the close; confirm on IR page).
+- 2026-12-07: Data: Yahoo Finance (live via yfinance, plus a dated AVGO snapshot in data/); hypothetical
+  defaults clearly labelled. AVGO reports Wed 2026-12-09 after the close (confirmed on Broadcom IR).
+- 2026-12-07: Critic run in a fresh session; 7 bugs fixed (dates, rounding, duplicates, sorting, labels),
+  put-call parity check added after the snapshot showed a 15-minute quote delay.
 
 ## Next steps
-1. Task A in TEAM_TASKS.md: commit the AVGO snapshot and fill the Data table.
-2. Deploy on share.streamlit.io (branch main, app.py); put the link in README.
-3. Tasks B and C: textbook (Hull Ch. 19) and DerivaGem tests.
-4. Task D: critic in a fresh session; log and fix.
-5. Task E: team table, examiner practice.
+1. Deploy on share.streamlit.io (branch main, app.py); put the link in README; test the Saved snapshot mode there.
+2. Task C (teammate 1): DerivaGem implied-vol test.
+3. Task E (teammate 2): team table, examiner practice with everyone, report into AI_LOG section 3.
+4. Screenshots of the deployed app as a demo backup.
 
 ## Open questions
-- Yahoo Finance terms of use for a public snapshot: is a small dated educational snapshot OK, or do we
-  keep snapshots out of the public repo and demo live? (Ask the instructor if unsure.)
 - American vs. European exercise for puts: is the European approximation acceptable for this scope?

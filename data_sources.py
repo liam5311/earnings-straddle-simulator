@@ -66,9 +66,19 @@ def timing_from_timestamp(ts) -> str:
 
 # ------------------------------------------------------------------ snapshot files ----------
 
-def list_snapshots(kind: str = "options") -> list[Path]:
-    """Snapshot files of one kind (options, prices, earnings), newest date first."""
-    return sorted(DATA_DIR.glob(f"*-{kind}_*.csv"), reverse=True)
+def snapshot_date(stamp: str):
+    """Trading date (New York) of a snapshot stamped like '2026-12-08 01:30 UTC'.
+
+    8:30 pm in New York is already the next day in UTC, so the date must be converted before use.
+    """
+    t = pd.Timestamp(str(stamp).replace(" UTC", ""), tz="UTC")
+    return t.tz_convert("America/New_York").date()
+
+
+def list_snapshots(kind: str = "options", folder: Path | None = None) -> list[Path]:
+    """Snapshot files of one kind (options, prices, earnings), newest date first, then by name."""
+    files = (folder or DATA_DIR).glob(f"*-{kind}_*.csv")
+    return sorted(files, key=lambda p: (p.stem.rsplit("_", 1)[-1], p.name), reverse=True)
 
 
 def load_option_snapshot(path) -> pd.DataFrame:
@@ -96,7 +106,8 @@ def load_events(path) -> pd.DataFrame:
     bad = ~df["timing"].astype(str).str.upper().isin(["BMO", "AMC"])
     if bad.any():
         raise ValueError("timing must be BMO or AMC on every row")
-    return df
+    # Yahoo's list can repeat a date; one event must count once
+    return df.drop_duplicates(subset="date", keep="first").sort_values("date").reset_index(drop=True)
 
 
 # ------------------------------------------------------------------ live data (Yahoo) -------
@@ -152,7 +163,7 @@ def fetch_live(ticker: str, price_years: int = 5) -> dict:
 def save_snapshot(ticker: str, live: dict, folder: Path = DATA_DIR) -> list[Path]:
     """Write the three dated snapshot files for `ticker` and return their paths."""
     folder.mkdir(parents=True, exist_ok=True)
-    day = live["snapshot_utc"][:10]
+    day = snapshot_date(live["snapshot_utc"]).isoformat()  # New York trading date, not the UTC date
     t = ticker.upper()
     paths = [folder / f"yahoo_{t}-options_{day}.csv", folder / f"yahoo_{t}-prices_{day}.csv",
              folder / f"yahoo_{t}-earnings_{day}.csv"]

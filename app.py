@@ -19,9 +19,9 @@ import streamlit as st
 import earnings as E
 from data_sources import (
     first_expiry_after, list_snapshots, load_events, load_option_snapshot, load_prices,
-    nearest_strike, quote_mid,
+    nearest_strike, quote_mid, snapshot_date,
 )
-from realized import compare_with_implied, realized_moves
+from realized import compare_with_implied, first_reaction_day, realized_moves
 
 st.set_page_config(page_title="Earnings Straddle Simulator", page_icon="📉", layout="wide")
 
@@ -79,7 +79,7 @@ elif source == "Saved snapshot (data/ folder)":
     ticker = str(chain["ticker"].iloc[0])
     spot = float(chain["spot"].iloc[0])
     stamp = str(chain["snapshot_utc"].iloc[0])
-    as_of = pd.Timestamp(stamp[:10]).date()
+    as_of = snapshot_date(stamp)  # New York trading date (critic finding 1)
     data_label = f"Snapshot `{path.name}` (Yahoo Finance delayed quotes, saved {stamp})"
     stem = path.name.split("-options_")[0]
     day = path.name.split("-options_")[1]
@@ -88,6 +88,9 @@ elif source == "Saved snapshot (data/ folder)":
         closes = load_prices(pfile)
     if efile.exists():
         events = load_events(efile)
+        upcoming = events[events["date"].dt.date > as_of]
+        if not upcoming.empty:
+            next_earn = (upcoming["date"].iloc[0], str(upcoming["timing"].iloc[0]).upper())
 else:
     ticker = st.sidebar.text_input("Ticker", value="AVGO").strip().upper()
     if not st.sidebar.button("Get quotes", type="primary") and "live_ticker" not in st.session_state:
@@ -105,7 +108,7 @@ else:
     spot = live["spot"]
     as_of = pd.Timestamp.now(tz="America/New_York").date()  # exchange time, not the server clock
     data_label = (f"Yahoo Finance delayed quotes for {ticker}, downloaded {live['snapshot_utc']}. "
-                  "Spot = last daily close.")
+                  "Spot = latest price in Yahoo's daily history (intraday while the market is open).")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         day = live["snapshot_utc"][:10]
@@ -137,7 +140,9 @@ if chain is not None:
                                   help="Default: the first expiration after the earnings date.")
     expiry_date = pd.Timestamp(expiry).date()
 else:
-    expiry_date = st.sidebar.date_input("Expiration", value=earn_date + timedelta(days=5))
+    first_friday = earn_date + timedelta(days=(4 - earn_date.weekday()) % 7 or 7)
+    expiry_date = st.sidebar.date_input("Expiration", value=first_friday,
+                                        help="Default: the first Friday after the earnings date.")
 
 strategy = st.sidebar.selectbox("Strategy", ["Straddle", "Strangle"],
                                 help="Straddle: call + put at the same strike. Strangle: OTM put + OTM call.")
@@ -154,8 +159,9 @@ if not as_of < earn_date < expiry_date:
     st.error(f"Dates must be in order: data date ({as_of}) < earnings date ({earn_date}) < "
              f"expiration ({expiry_date}). This simulator is for an earnings date still ahead.")
     st.stop()
-T0 = (expiry_date - as_of).days / 365
-reaction_day = earn_date if timing == "BMO" else earn_date + timedelta(days=1)
+days_to_exp = (expiry_date - as_of).days  # integer calendar days (critic finding 3)
+T0 = days_to_exp / 365
+reaction_day = first_reaction_day(earn_date, timing)  # skips weekends (critic finding 2)
 days_to_reaction = (reaction_day - as_of).days
 
 # ============================================================== prices of the legs ==========
@@ -184,7 +190,14 @@ try:
     else:
         K_atm = st.sidebar.number_input("At-the-money strike K", value=float(round(spot)), min_value=0.01)
         atm_call = st.sidebar.number_input("ATM call price (\\$ per share)", value=5.20, min_value=0.01, step=0.05)
-        atm_put = st.sidebar.number_input("ATM put price (\\$ per share)", value=4.90, min_value=0.01, step=0.05)
+        atm_put = st.sidebar.number_input("ATM put price (\\$ per share)", value=5.12, min_value=0.01, step=0.05,
+                                  help="Default 5.12 makes the hypothetical call and put satisfy put-call parity.")
+    S_par = E.parity_spot(atm_call, atm_put, K_atm, r, T0, q)
+    if chain is not None and st.sidebar.checkbox(
+            f"Use the stock price implied by the options (\\${S_par:,.2f})",
+            help="Put-call parity on the ATM call and put. Yahoo's option quotes are delayed 15 minutes, so "
+                 "the parity price is on the same clock as the option prices. Off: the quoted stock price."):
+        spot = S_par
     move_imp = E.implied_move(atm_call, atm_put, spot)
 
     if strategy == "Straddle":
@@ -237,8 +250,8 @@ if later_iv is None:
     st.sidebar.caption("For the IV-crush estimate: the IV of a later expiration with no earnings in between.")
     later_iv = st.sidebar.number_input("Later-expiration IV (%)", value=50.0, min_value=1.0, step=1.0,
                                        help="ASSUMPTION unless copied from a quote screen.") / 100
-    later_days = st.sidebar.number_input("Its days to expiration", value=max(35, int(T0 * 365) + 21),
-                                         min_value=int(T0 * 365) + 1, step=1)
+    later_days = st.sidebar.number_input("Its days to expiration", value=max(35, days_to_exp + 21),
+                                         min_value=days_to_exp + 1, step=1)
     later_T, later_label = later_days / 365, "later-expiration IV typed in the sidebar"
 try:
     ts = E.term_structure_event(atm_iv, T0, later_iv, later_T)
@@ -249,11 +262,12 @@ except ValueError as exc:
 # ============================================================== sidebar: scenario ===========
 st.sidebar.header("4 · Scenario after earnings")
 st.sidebar.caption("SCENARIO inputs: what-ifs, not forecasts.")
-days_after = st.sidebar.slider("Days from now until we value the position", 0, max(1, int(T0 * 365)),
-                               value=min(max(days_to_reaction, 1), int(T0 * 365)),
+days_after = st.sidebar.slider("Days from now until we value the position", 0, days_to_exp,
+                               value=min(max(days_to_reaction, 1), days_to_exp),
                                help="Default: the close of the first trading reaction to earnings.")
-crush_pts = st.sidebar.slider("Change in implied volatility (vol points)", -100, 30,
-                              value=int(round(crush_suggest * 100)),
+crush_default = int(round(crush_suggest * 100))
+crush_pts = st.sidebar.slider("Change in implied volatility (vol points)", min(-100, crush_default), 30,
+                              value=crush_default,
                               help="−40 means IV falls from, say, 90% to 50%. Default: the model "
                                    "estimate of the IV crush (Method tab).")
 vol_shift = crush_pts / 100
@@ -275,7 +289,7 @@ tabs = st.tabs(["① Implied move", "② Payoff", "③ IV-crush grid", "④ Righ
 
 # ============================================================== ① implied move ==============
 with tabs[0]:
-    st.subheader(f"What the market expects: ±{move_imp * 100:.1f}%")
+    st.subheader(f"Expected move to expiration: ±{move_imp * 100:.1f}%")
     c = st.columns(4)
     c[0].metric("Stock price", f"${spot:,.2f}")
     c[1].metric(f"ATM straddle (K = {K_atm:g})", f"${atm_call + atm_put:,.2f}",
@@ -286,8 +300,9 @@ with tabs[0]:
     st.markdown(
         f"The at-the-money straddle costs {usd(atm_call + atm_put)} per share, so a buyer needs the stock "
         f"to finish beyond {usd(K_atm - atm_call - atm_put)} or {usd(K_atm + atm_call + atm_put)} at "
-        f"expiration just to get the money back. That ±{move_imp * 100:.1f}% is the market's estimate of "
-        f"the earnings move (the straddle price ≈ the expected absolute move).")
+        f"expiration just to get the money back. That ±{move_imp * 100:.1f}% is the market's expected absolute "
+        f"move **to expiration** (the straddle price ≈ the expected absolute move). It includes ordinary day-to-day "
+        f"movement as well as the earnings jump; the box below separates the two.")
 
     st.markdown(f"#### Your position: {side.split()[0].lower()} {abs(qty)} {strategy.lower()}"
                 f"{'s' if abs(qty) > 1 else ''}")
@@ -302,17 +317,27 @@ with tabs[0]:
     g = E.position_greeks(legs, spot, r, T0, q)
     c = st.columns(4)
     c[0].metric("Cost (debit +, credit −)", money(cost))
-    c[1].metric(f"Break-evens at expiration ({lo_be / spot - 1:+.1%} / {hi_be / spot - 1:+.1%})",
-                f"{lo_be:,.2f} / {hi_be:,.2f}")
+    c[1].metric("Break-evens at expiration", f"{lo_be:,.0f} / {hi_be:,.0f}",
+                help=f"{lo_be:,.2f} ({lo_be / spot - 1:+.1%}) and {hi_be:,.2f} ({hi_be / spot - 1:+.1%})")
     c[2].metric("Vega (\\$ per vol point)", money(g["vega_per_pt"]),
                 help="Change in the position's value if implied vol moves 1 point (e.g. 80% → 81%).")
     c[3].metric("Theta (\\$ per day)", money(g["theta_per_day"]),
                 help="Value lost (long) or earned (short) per calendar day, all else equal.")
-    st.caption(f"Delta {g['delta']:,.1f} shares-equivalent, gamma {g['gamma']:,.2f} per \\$1. "
+    iv_gap = atm_call_leg.iv - atm_put_leg.iv
+    if abs(iv_gap) > 0.05:
+        st.warning(f"**Check:** the ATM call and put imply different volatilities ({atm_call_leg.iv:.1%} vs "
+                   f"{atm_put_leg.iv:.1%}). Under put-call parity they should match. Here the option prices imply "
+                   f"a stock price of {usd(S_par)} against {usd(spot)} used, which usually means the stock price "
+                   "and the option quotes are from different moments (Yahoo delays option quotes 15 minutes), "
+                   "or the quotes are wide. Try the parity box in the sidebar.")
+    st.caption(f"Break-evens: {usd(lo_be)} ({lo_be / spot - 1:+.1%}) and {usd(hi_be)} ({hi_be / spot - 1:+.1%}). "
+               f"Delta {g['delta']:,.1f} shares-equivalent, gamma {g['gamma']:,.2f} per \\$1. "
                "Greeks are for the whole position (contracts × 100 shares).")
     if quotes_used:
         with st.expander("Quotes used (bid, ask, mid)"):
-            st.dataframe(pd.DataFrame(quotes_used).drop_duplicates("option"), hide_index=True)
+            st.dataframe(pd.DataFrame(quotes_used).drop_duplicates("option"), hide_index=True, column_config={
+                "bid-ask spread % of price": st.column_config.NumberColumn(format="percent"),
+                "price used": st.column_config.NumberColumn(format="$%.2f")})
             st.caption("Wide spreads mean the mid is uncertain: you buy near the ask and sell near the bid.")
     if ts is not None:
         st.info(f"**Model estimate of the IV crush** (term structure, Method tab): comparing this expiration's "
@@ -364,7 +389,7 @@ with tabs[2]:
     step = min([0.01, 0.02, 0.025, 0.03, 0.04], key=lambda s_: abs(s_ * 10 - min(0.4, 2.5 * move_imp)))
     moves = np.round(np.arange(-10, 11) * step, 4)
     shifts = np.round(np.arange(-0.6, 0.11, 0.1), 2)
-    shifts = shifts[atm_iv + shifts > 0.02]
+    shifts = shifts[min(leg.iv for leg in legs) + shifts > 0.02]  # keep every leg above the 1% floor
     grid = E.pnl_grid(legs, spot, moves, shifts, days_after, r, T0, q)
     long_df = grid.reset_index().melt(id_vars="vol_shift", var_name="move", value_name="pnl")
     mlabel = lambda m: "0%" if abs(m) < 1e-12 else f"{m * 100:+.{0 if step != 0.025 else 1}f}%"  # noqa: E731
@@ -450,7 +475,14 @@ with tabs[3]:
 
 # ============================================================== ⑤ implied vs realized =======
 with tabs[4]:
-    st.subheader(f"Is ±{move_imp * 100:.1f}% a lot? Compare with past earnings moves")
+    if ts is not None:
+        cmp_move, cmp_label = ts["event_move"], "today's implied earnings-day move"
+    else:
+        cmp_move, cmp_label = move_imp, "today's implied move to expiry"
+    st.subheader(f"Is ±{cmp_move * 100:.1f}% a lot? Compare with past earnings moves")
+    st.caption(f"Past moves are one-day reactions, so they are compared with {cmp_label} "
+               + ("(term-structure estimate, tab ①), not the straddle's move to expiry, which also includes "
+                  "ordinary movement." if ts is not None else "(the term-structure estimate was not available)."))
     with st.expander("Use your own files instead (CSV)"):
         up_p = st.file_uploader("Daily closes: columns date, close", type="csv")
         up_e = st.file_uploader("Earnings dates: columns date, timing (BMO/AMC), optional implied_move (decimal)",
@@ -470,13 +502,13 @@ with tabs[4]:
         if hist.empty:
             st.warning("The price history does not cover any of the earnings dates.")
         else:
-            stats = compare_with_implied(hist["abs_move"], move_imp)
+            stats = compare_with_implied(hist["abs_move"], cmp_move)
             c = st.columns(4)
             c[0].metric("Past events", stats["n"])
             c[1].metric("Average absolute move", f"{stats['mean_abs'] * 100:.1f}%")
             c[2].metric("Median absolute move", f"{stats['median_abs'] * 100:.1f}%")
-            c[3].metric("Moved more than today's implied", f"{stats['share_exceeding'] * 100:.0f}%",
-                        help="Share of past events whose absolute move beat today's implied move.")
+            c[3].metric("Moved more than today's estimate", f"{stats['share_exceeding'] * 100:.0f}%",
+                        help="Share of past events whose absolute one-day move beat today's estimate.")
             hist["label"] = hist["date"].dt.strftime("%Y-%m-%d")
             hist["direction"] = np.where(hist["move"] >= 0, "up", "down")
             bars = alt.Chart(hist).mark_bar(cornerRadiusEnd=4).encode(
@@ -487,9 +519,9 @@ with tabs[4]:
                 tooltip=[alt.Tooltip("label:N", title="date"), alt.Tooltip("timing:N"),
                          alt.Tooltip("pre_close:Q", format="$,.2f"), alt.Tooltip("post_close:Q", format="$,.2f"),
                          alt.Tooltip("move:Q", format="+.1%")])
-            rule = alt.Chart(pd.DataFrame({"y": [move_imp]})).mark_rule(color="#191919", strokeDash=[5, 3],
+            rule = alt.Chart(pd.DataFrame({"y": [cmp_move]})).mark_rule(color="#191919", strokeDash=[5, 3],
                                                                          strokeWidth=2).encode(y="y:Q")
-            lbl = alt.Chart(pd.DataFrame({"y": [move_imp], "t": [f"today's implied ±{move_imp:.1%}"]})).mark_text(
+            lbl = alt.Chart(pd.DataFrame({"y": [cmp_move], "t": [f"{cmp_label} ±{cmp_move:.1%}"]})).mark_text(
                 align="left", dx=4, dy=-7, color="#191919").encode(y="y:Q", text="t:N", x=alt.value(0))
             st.altair_chart((bars + rule + lbl).properties(height=340), width="stretch")
             if "implied_move" in hist.columns:
@@ -502,7 +534,7 @@ with tabs[4]:
             st.dataframe(show, hide_index=True, column_config={
                 c_: st.column_config.NumberColumn(format="percent") for c_ in
                 ["move", "abs_move", "implied_move", "abs_minus_implied"] if c_ in show.columns})
-            st.caption("Past moves are history, not a forecast, and the comparison uses today's implied move "
+            st.caption("Past moves are history, not a forecast, and the comparison uses today's estimate "
                        "for every past date unless your file supplies the implied move at each date. "
                        "Timing labels inferred from Yahoo's announcement time should be checked.")
 

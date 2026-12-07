@@ -18,6 +18,23 @@ import pandas as pd
 TIMINGS = ("BMO", "AMC")
 
 
+def first_reaction_day(event_date, timing: str):
+    """First trading day whose close reflects the news: the earnings date for BMO, the next weekday for AMC.
+
+    Weekends are skipped; exchange holidays are not (a limitation: e.g. AMC on the day before
+    Thanksgiving gives Thursday, a holiday).
+    """
+    timing = str(timing).upper()
+    if timing not in TIMINGS:
+        raise ValueError(f"timing must be one of {TIMINGS}, got {timing!r}")
+    d = pd.Timestamp(event_date).normalize()
+    if timing == "AMC":
+        d = d + pd.offsets.BDay(1)
+    elif d.weekday() >= 5:  # a BMO date on a weekend reacts on Monday
+        d = d + pd.offsets.BDay(1)
+    return d.date()
+
+
 def reaction_window(closes: pd.Series, event_date, timing: str) -> tuple:
     """(pre_date, pre_close, post_date, post_close) around one earnings date.
 
