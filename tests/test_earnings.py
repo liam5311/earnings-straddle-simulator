@@ -1,0 +1,199 @@
+"""Tests for the straddle / strangle / IV-crush calculations in earnings.py."""
+from math import pi, sqrt
+
+import numpy as np
+import pytest
+
+from earnings import (
+    Leg, breakeven_moves, entry_cost, event_std_from_move, ex_earnings_vol, implied_move,
+    make_leg, payoff_at_expiry, pnl_attribution, pnl_grid, position_greeks, profit_at_expiry,
+    scenario_pnl, straddle, straddle_strangle_breakevens, strangle, term_structure_event,
+)
+from pricing import bs_call, bs_put
+
+# ---- Hand calculation, using the strikes and premiums of the MSF 8615 option-payoffs worksheet:
+# S = 400, K = 405, call = 17.65, put = 20 (per share), one contract = 100 shares.
+# Straddle debit = 17.65 + 20 = 37.65 per share = $3,765 per straddle.
+# Break-evens = 405 - 37.65 = 367.35 and 405 + 37.65 = 442.65.
+# Implied move = 37.65 / 400 = 9.4125%.
+S0, KW, CW, PW = 400.0, 405.0, 17.65, 20.0
+R, T0 = 0.04, 30 / 365  # assumptions for the tests that need a time to expiry
+
+
+def ws_straddle(contracts=1):
+    return straddle(S0, KW, CW, PW, R, T0, contracts=contracts)
+
+
+def test_implied_move_hand_calc():
+    assert implied_move(CW, PW, S0) == pytest.approx(0.094125, abs=1e-12)
+
+
+def test_breakevens_hand_calc():
+    assert straddle_strangle_breakevens(KW, KW, CW, PW) == pytest.approx((367.35, 442.65), abs=1e-9)
+
+
+def test_entry_cost_per_contract_hand_calc():
+    assert entry_cost(ws_straddle()) == pytest.approx(3765.0)
+    assert entry_cost(ws_straddle(-2)) == pytest.approx(-7530.0)  # short 2 straddles = credit
+
+
+def test_payoff_and_profit_hand_calc():
+    legs = ws_straddle()
+    # S_T = 425: call pays 20, put pays 0 -> payoff 20/share = $2,000; profit 2000 - 3765 = -1765
+    assert payoff_at_expiry(legs, 425) == pytest.approx(2000.0)
+    assert profit_at_expiry(legs, 425) == pytest.approx(-1765.0)
+    # S_T = 380: put pays 25 -> $2,500; profit -1265
+    assert profit_at_expiry(legs, 380) == pytest.approx(-1265.0)
+    # Break-evens give zero profit; the worst case is at the strike, losing the whole debit
+    assert profit_at_expiry(legs, [367.35, 442.65]) == pytest.approx([0.0, 0.0], abs=1e-9)
+    assert profit_at_expiry(legs, KW) == pytest.approx(-3765.0)
+
+
+def test_long_plus_short_is_zero():
+    # Identity: a long and a short of the same position net to zero everywhere
+    long_, short_ = ws_straddle(1), ws_straddle(-1)
+    grid = np.linspace(300, 500, 21)
+    assert np.allclose(profit_at_expiry(long_ + short_, grid), 0.0)
+    assert scenario_pnl(long_ + short_, S0, 0.07, -0.2, 1, R, T0) == pytest.approx(0.0, abs=1e-8)
+
+
+def test_strangle_breakevens_and_validation():
+    # Hand calc: put 380 @ 5, call 420 @ 6 -> debit 11 -> break-evens 369 and 431
+    assert straddle_strangle_breakevens(380, 420, 6, 5) == pytest.approx((369, 431))
+    legs = strangle(S0, 380, 420, 6.0, 5.0, R, T0)
+    assert profit_at_expiry(legs, [369, 431, 400]) == pytest.approx([0, 0, -1100], abs=1e-9)
+    with pytest.raises(ValueError):
+        strangle(S0, 420, 380, 6.0, 5.0, R, T0)
+
+
+def test_no_move_no_vol_change_no_time_is_zero_pnl():
+    # Identity: entry IVs are backed out of the premiums, so the model value at entry equals the cost
+    assert scenario_pnl(ws_straddle(), S0, 0.0, 0.0, 0.0, R, T0) == pytest.approx(0.0, abs=1e-4)
+
+
+def test_scenario_at_expiry_equals_expiry_profit():
+    # Two separate code paths must agree: repricing with no time left = payoff - cost
+    legs = ws_straddle()
+    for move in (-0.12, -0.03, 0.0, 0.05, 0.15):
+        assert scenario_pnl(legs, S0, move, -0.3, T0 * 365, R, T0) == pytest.approx(
+            profit_at_expiry(legs, S0 * (1 + move)), abs=1e-9)
+
+
+def test_breakeven_moves_at_expiry_match_hand_calc():
+    legs = ws_straddle()
+    roots = breakeven_moves(legs, S0, 0.0, T0 * 365, R, T0)
+    assert roots == pytest.approx([367.35 / 400 - 1, 442.65 / 400 - 1], abs=1e-9)
+
+
+def test_iv_crush_raises_the_move_needed():
+    # Direction: a lower post-earnings IV makes the straddle worth less, so a bigger move is needed
+    legs = ws_straddle()
+    no_crush = breakeven_moves(legs, S0, 0.0, 1, R, T0)
+    crush = breakeven_moves(legs, S0, -0.25, 1, R, T0)
+    assert crush[0] < no_crush[0] and crush[1] > no_crush[1]
+
+
+def test_pnl_rises_with_vol_for_long_and_falls_for_short():
+    # Direction: long options have positive vega
+    grid_long = pnl_grid(ws_straddle(), S0, [0.0, 0.05], [-0.3, -0.1, 0.0], 1, R, T0)
+    assert (np.diff(grid_long.values, axis=0) > 0).all()
+    grid_short = pnl_grid(ws_straddle(-1), S0, [0.0, 0.05], [-0.3, -0.1, 0.0], 1, R, T0)
+    assert (np.diff(grid_short.values, axis=0) < 0).all()
+
+
+def test_directional_call_can_lose_on_a_correct_call():
+    # The app's central question. HYPOTHETICAL inputs (not market data): S = 100, K = 100,
+    # 7 days to expiry, r = 4%, call priced at IV = 90% (an earnings premium). Hand-checkable
+    # with any Black-Scholes calculator (e.g. DerivaGem): the call costs about $5.01.
+    S, K, T, r = 100.0, 100.0, 7 / 365, 0.04
+    premium = bs_call(S, K, r, 0.90, T)
+    leg = make_leg("call", K, premium, S, r, T)
+    # Stock rises 3% (the right direction) and IV falls 60 points to 30% the next day:
+    # the call is then worth bs_call(103, 100, 4%, 30%, 6/365), about $3.55 < $5.01.
+    pnl = scenario_pnl([leg], S, 0.03, -0.60, 1, r, T)
+    expected = (bs_call(103, 100, r, 0.30, 6 / 365) - premium) * 100
+    assert pnl == pytest.approx(expected, abs=1e-6)
+    assert pnl < 0
+
+
+def test_attribution_small_move_matches_full_reprice():
+    # Another method: for a small move the greek (Taylor) approximation must be close to full repricing
+    parts = pnl_attribution(ws_straddle(), S0, 0.002, -0.005, 0.0, R, T0)
+    assert parts["residual"] == pytest.approx(0.0, abs=0.5)  # dollars per contract
+    assert parts["full_reprice"] == pytest.approx(scenario_pnl(ws_straddle(), S0, 0.002, -0.005, 0.0, R, T0))
+
+
+def test_atm_straddle_is_long_gamma_and_vega_and_short_theta():
+    g = position_greeks(straddle(100, 100, bs_call(100, 100, 0, 0.5, 0.1), bs_put(100, 100, 0, 0.5, 0.1), 0, 0.1), 100, 0, 0.1)
+    assert g["gamma"] > 0 and g["vega_per_pt"] > 0 and g["theta_per_day"] < 0
+    assert abs(g["delta"]) < 20  # roughly delta-neutral: |delta| well under 100 shares
+
+
+def test_atm_straddle_price_approximates_expected_absolute_move():
+    # Another method: E|S_T - S| under the lognormal model by numerical integration, vs. the
+    # straddle price (r = 0 so discounting does not matter). They agree within about 1%.
+    S, sig, T = 100.0, 0.6, 7 / 365
+    straddle_px = bs_call(S, S, 0, sig, T) + bs_put(S, S, 0, sig, T)
+    z = np.linspace(-10, 10, 200_001)
+    dens = np.exp(-z**2 / 2) / sqrt(2 * pi)
+    ST = S * np.exp(-0.5 * sig**2 * T + sig * sqrt(T) * z)
+    f = np.abs(ST - S) * dens
+    expected_abs = float(np.sum((f[1:] + f[:-1]) / 2 * np.diff(z)))  # trapezoid rule
+    assert straddle_px == pytest.approx(expected_abs, rel=1e-6)  # exact for an ATM straddle with r = 0
+    assert straddle_px / S == pytest.approx(sig * sqrt(T) * sqrt(2 / pi), rel=0.01)
+
+
+def test_event_std_from_move_monte_carlo():
+    # Another method: for X ~ N(0, s^2), the sample mean of |X| is s * sqrt(2/pi)
+    rng = np.random.default_rng(1)
+    x = rng.normal(0, 0.08, 1_000_000)
+    assert event_std_from_move(np.abs(x).mean()) == pytest.approx(0.08, rel=0.005)
+
+
+def test_ex_earnings_vol_identity_and_limits():
+    iv, T, s = 0.80, 10 / 365, 0.07
+    base = ex_earnings_vol(iv, T, s)
+    assert base**2 * T + s**2 == pytest.approx(iv**2 * T)   # variance adds up
+    assert ex_earnings_vol(iv, T, 0.0) == pytest.approx(iv)  # no event -> no crush
+    with pytest.raises(ValueError):
+        ex_earnings_vol(0.30, 5 / 365, 0.10)  # event bigger than all the implied variance
+
+
+def test_term_structure_event_recovers_known_inputs():
+    # Another method: build two IVs from a KNOWN base vol (40%) and event std (8%), then the
+    # decomposition must return those inputs.  iv_i = sqrt(base^2 + s_E^2 / T_i)
+    base, sE, T1, T2 = 0.40, 0.08, 4 / 365, 32 / 365
+    iv1, iv2 = sqrt(base**2 + sE**2 / T1), sqrt(base**2 + sE**2 / T2)
+    out = term_structure_event(iv1, T1, iv2, T2)
+    assert out["base_vol"] == pytest.approx(base, abs=1e-12)
+    assert out["event_std"] == pytest.approx(sE, abs=1e-12)
+    assert out["event_move"] == pytest.approx(sE * sqrt(2 / pi))
+    # consistent with the single-expiry formula once the event size is known
+    assert ex_earnings_vol(iv1, T1, out["event_std"]) == pytest.approx(base)
+
+
+def test_term_structure_event_rejects_inconsistent_inputs():
+    with pytest.raises(ValueError):
+        term_structure_event(0.5, 10 / 365, 0.6, 5 / 365)  # T1 must be < T2
+    with pytest.raises(ValueError):
+        term_structure_event(0.30, 7 / 365, 0.50, 30 / 365)  # front IV below normal IV: no event premium
+    with pytest.raises(ValueError):
+        term_structure_event(2.0, 7 / 365, 0.2, 30 / 365)  # back variance too small
+
+
+def test_bad_inputs_rejected():
+    with pytest.raises(ValueError):
+        make_leg("call", 100, 0.0, 100, 0.04, 0.1)
+    with pytest.raises(ValueError):
+        scenario_pnl(ws_straddle(), S0, -1.0, 0, 1, R, T0)
+    with pytest.raises(ValueError):
+        implied_move(1, 1, 0)
+    # a premium below intrinsic value cannot be priced
+    with pytest.raises(ValueError):
+        make_leg("call", 300, 50.0, 400, 0.0, 0.1)
+
+
+def test_leg_is_immutable():
+    leg = Leg("call", 100, 5, 0.5, 1)
+    with pytest.raises(Exception):
+        leg.qty = 2
