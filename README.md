@@ -2,7 +2,7 @@
 
 MSF 8615 Derivatives, Villanova University · Team: [names: teammates fill in, see TEAM_TASKS.md]
 
-**Live app:** [Streamlit link, once deployed] · **Demo backup:** [screenshots of every tab (PDF)](docs/demo-backup-screenshots.pdf)
+**Live app:** [earnings-straddle-simulator.streamlit.app](https://earnings-straddle-simulator-9kx6jtsfykzygwbx8tczju.streamlit.app/) · **Demo backup:** [screenshots of every tab (PDF)](docs/demo-backup-screenshots.pdf)
 
 ## The question
 **Why can an option lose money even when the stock moves in the predicted direction?**

@@ -10,7 +10,7 @@ committing for you earns 0. Check that your username shows up under **Commits** 
 | B. Textbook check of the greeks (Hull's textbook, Greek Letters example) | **Done** (`tests/test_pricing.py`) | Liam |
 | D. Critic review and fixes | **Done** (AI_LOG.md section 2; 11 findings, 9 fixed with tests) | Liam |
 | C. DerivaGem check of an implied volatility | **Done** (`tests/test_pricing.py`, commit by tadeyemi226) | Temitade |
-| E. Team table, AI log rows and examiner practice | **Open** | Teammate 2: ________ |
+| E. Team table, AI log rows and examiner practice | **Open** | Sal Scavello |
 
 Before you start: accept the repository invitation (email or github.com/notifications).
 To work: **at home**, open the repo on github.com → **Code → Codespaces → Create codespace on main**.
@@ -20,7 +20,7 @@ next to your commit on GitHub (Actions runs all the tests).
 
 ---
 
-### Task C: DerivaGem check of an implied volatility (Teammate 1)
+### Task C: DerivaGem check of an implied volatility (Temitade, done)
 1. In DerivaGem 4.00a (Hull's free option calculator, from his website or Brightspace): Equity, Black-Scholes European, call,
    S = 309.31, K = 310, r = 4%, T = 4/365 = 0.010959 years, no dividends, price = 16.50.
    (This is the AVGO 2026-12-11 310 call from our snapshot, at its mid price, with the stock price
@@ -36,7 +36,7 @@ next to your commit on GitHub (Actions runs all the tests).
 3. **Commit changes**, then add one line to the **Tests** list in `README.md` (another commit is fine).
 4. Wait for the green check under **Actions**. If it is red, compare the numbers before changing anything.
 
-### Task E: Team table, AI log and examiner practice (Teammate 2)
+### Task E: Team table, AI log and examiner practice (Sal)
 1. In `README.md`: fill **Team** at the top and the **Team contributions** table
    (names, GitHub usernames, what each person did). Commit.
 2. In `AI_LOG.md`, section 1: add a row for any AI use of your own.
