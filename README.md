@@ -68,13 +68,15 @@ Ch. 19 (the Greek letters), Ch. 13 (trading strategies: straddles and strangles)
   greeks; rates and vols as annual decimals in code (percent on screen); time in calendar days / 365.
 
 ## Tests
-Run `pytest` (67 tests; GitHub Actions runs them on every push). Each test names its independent reference:
+Run `pytest` (68 tests; GitHub Actions runs them on every push). Each test names its independent reference:
 - `tests/test_pricing.py`: Black-Scholes prices match Hull's Ch. 15 example (c = 4.76, p = 0.81);
   put-call parity with and without dividends; call price matches a 1,000,000-path Monte Carlo
   (within 4 standard errors); every greek matches bump-and-reprice finite differences; call and put
   share gamma and vega; implied vol recovers known sigmas; prices below intrinsic value are rejected;
   **Hull's Greek Letters example** (S0 = 49, K = 50, r = 5%, σ = 20%, T = 20 weeks): value \$240,000 per
   100,000 options, delta 0.522, gamma 0.066, vega 12.1, theta −4.31 per year (−0.0118 per day).
+  **DerivaGem check** (Task C): implied vol of the AVGO Dec 11 310 call (S = 309.31, K = 310, r = 4%,
+  T = 4/365, mid price \$16.50) matches DerivaGem 4.00a's 129.85%.
 - `tests/test_earnings.py`: **hand calculations** from the course worksheet numbers (S = 400,
   K = 405, call 17.65, put 20): straddle cost \$3,765, break-evens 367.35 / 442.65, implied move
   9.4125%, payoffs at 425 and 380; strangle break-evens by hand; identities (long + short = 0, zero
