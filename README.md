@@ -135,6 +135,12 @@ details in `AI_LOG.md`.
 |---|---|---|
 | | | |
 
+*To be completed by Sal Scavello (Task E in [`TEAM_TASKS.md`](TEAM_TASKS.md)).*
+
+**Own-account commits (rubric criterion 7), for reviewers:**
+- Liam (liam5311): [`c491be7` Add AVGO market data snapshot (2026-12-07) and data notes](https://github.com/liam5311/earnings-straddle-simulator/commit/c491be7a3fd0567b141f7b82acc9bb68950d26ab), authored by liam5311 alone.
+- Temitade (tadeyemi226) and Sal Scavello: links to be added with the team table.
+
 ---
 
 ## Files in this repository
