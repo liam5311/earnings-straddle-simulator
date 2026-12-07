@@ -569,6 +569,6 @@ r and q; contract multiplier 100; calendar days / 365; mid prices (real trades c
 
 **Checks** (`pytest`, see README → Tests): Hull's Ch. 15 Black-Scholes example; put-call parity;
 Monte Carlo price; greeks vs. finite differences; hand calculations of break-evens, payoffs and the
-implied move from the course worksheet numbers; repricing at expiry equals the payoff; long + short = 0;
+implied move on the AVGO 310 straddle from the Yahoo snapshot; repricing at expiry equals the payoff; long + short = 0;
 break-evens at expiry match the closed form; IV round trips; hand-built price series for BMO/AMC windows.
 """)

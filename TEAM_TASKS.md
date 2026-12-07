@@ -7,9 +7,9 @@ committing for you earns 0. Check that your username shows up under **Commits** 
 | Task | Status | Owner |
 |---|---|---|
 | A. Real market data snapshot (AVGO) and data notes | **Done** (`data/`, commit by liam5311) | Liam |
-| B. Textbook check of the greeks (Hull, Greek Letters example) | **Done** (`tests/test_pricing.py`) | Liam |
+| B. Textbook check of the greeks (Hull's textbook, Greek Letters example) | **Done** (`tests/test_pricing.py`) | Liam |
 | D. Critic review and fixes | **Done** (AI_LOG.md section 2; 11 findings, 9 fixed with tests) | Liam |
-| C. DerivaGem check of an implied volatility | **Done** (`tests/test_pricing.py`, commit by tadeyemi226 | Temitade |
+| C. DerivaGem check of an implied volatility | **Done** (`tests/test_pricing.py`, commit by tadeyemi226) | Temitade |
 | E. Team table, AI log rows and examiner practice | **Open** | Teammate 2: ________ |
 
 Before you start: accept the repository invitation (email or github.com/notifications).
@@ -21,7 +21,7 @@ next to your commit on GitHub (Actions runs all the tests).
 ---
 
 ### Task C: DerivaGem check of an implied volatility (Teammate 1)
-1. In DerivaGem 4.00a (Brightspace → Course Info): Equity, Black-Scholes European, call,
+1. In DerivaGem 4.00a (Hull's free option calculator, from his website or Brightspace): Equity, Black-Scholes European, call,
    S = 309.31, K = 310, r = 4%, T = 4/365 = 0.010959 years, no dividends, price = 16.50.
    (This is the AVGO 2026-12-11 310 call from our snapshot, at its mid price, with the stock price
    implied by put-call parity; see `data/README.md`.) Compute the implied volatility.
@@ -62,12 +62,13 @@ Suggested split for three people, using the **Saved snapshot** (AVGO, 2026-12-07
    (vega) and 3 days of theta outweigh the stock move and the call loses ~\$460. Then tab ③: the grid,
    and change one input live (short instead of long, or a strangle).
 3. **Person 3: evidence and limits.** Tab ⑤: AVGO's last 12 reports moved 9.3% on average; 42% beat
-   today's estimate. Then the checks: 67 tests (Hull, hand calculations from the worksheet, Monte Carlo,
+   today's estimate. Then the checks: 67 tests (Hull's textbook examples, hand calculations on the AVGO quotes, Monte Carlo,
    finite differences), the critic's 11 findings, the put-call parity check that caught the 15-minute quote delay,
    and what the model cannot tell you (Limitations in README).
 Each speaker should be able to answer: *What are the units? How do we know the number is right?
 What happens if this input changes? What can't the app tell you?*
 
-**Backup:** take screenshots of tabs ①, ③, ④, ⑤ from the deployed app tonight, in case the Wi-Fi fails.
+**Backup:** `docs/demo-backup-screenshots.pdf` has every tab on the AVGO snapshot, with captions. Download it
+to your laptop tonight in case the Wi-Fi fails.
 
 Submit on Brightspace: the Streamlit app link and the GitHub repo link.
