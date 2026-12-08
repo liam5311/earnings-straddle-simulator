@@ -148,3 +148,26 @@ def test_snapshots_sorted_by_date_not_ticker(tmp_path):
     for name in ["yahoo_ORCL-options_2026-11-01.csv", "yahoo_AVGO-options_2026-12-20.csv"]:
         (tmp_path / name).write_text("x")
     assert list_snapshots("options", tmp_path)[0].name == "yahoo_AVGO-options_2026-12-20.csv"
+
+
+def test_live_fetch_with_no_option_chain_raises_a_clear_error(monkeypatch):
+    # Failure case seen on the deployed app (2026-12-08): Yahoo returned prices and earnings dates
+    # but no option expirations to the cloud server. A FAKE yfinance module stands in for Yahoo
+    # (no network); the fetch must stop with a clear message, not hand the app an empty chain.
+    import sys
+    import types
+
+    from data_sources import fetch_live
+
+    class FakeTicker:
+        options = ()
+
+        def __init__(self, symbol):
+            pass
+
+        def history(self, period, auto_adjust):
+            return pd.DataFrame({"Close": [310.0, 311.0]}, index=pd.to_datetime(["2026-12-04", "2026-12-07"]))
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=FakeTicker))
+    with pytest.raises(ValueError, match="no option expirations"):
+        fetch_live("AVGO")
