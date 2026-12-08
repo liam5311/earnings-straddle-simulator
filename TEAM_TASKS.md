@@ -62,7 +62,7 @@ Suggested split for three people, using the **Saved snapshot** (AVGO, 2026-12-07
    (vega) and 3 days of theta outweigh the stock move and the call loses ~\$460. Then tab ③: the grid,
    and change one input live (short instead of long, or a strangle).
 3. **Person 3: evidence and limits.** Tab ⑤: AVGO's last 12 reports moved 9.3% on average; 42% beat
-   today's estimate. Then the checks: 67 tests (Hull's textbook examples, hand calculations on the AVGO quotes, Monte Carlo,
+   today's estimate. Then the checks: 70 tests (Hull's textbook examples, hand calculations on the AVGO quotes, Monte Carlo,
    finite differences), the critic's 11 findings, the put-call parity check that caught the 15-minute quote delay,
    and what the model cannot tell you (Limitations in README).
 Each speaker should be able to answer: *What are the units? How do we know the number is right?

@@ -63,12 +63,13 @@ def strangle(S: float, K_put: float, K_call: float, call_px: float, put_px: floa
 # ---------------------------------------------------------------- the implied move ----------
 
 def implied_move(call_px: float, put_px: float, S: float) -> float:
-    """Straddle-implied earnings move, as a decimal of the stock price: (call + put) / S.
+    """Straddle-implied move to expiration, as a decimal of the stock price: (call + put) / S.
 
     Use the at-the-money straddle in the first expiration after the earnings date. The straddle
-    price is what the market charges to own a move in either direction, so it is the market's
-    estimate of the expected absolute move (under a normal distribution, the at-the-money
-    straddle price is about 0.8 x sigma x sqrt(T) x S, which equals the expected |S_T - S|).
+    price is what the market charges to own a move in either direction, so it is approximately
+    the market's expected absolute move to expiration (about 0.8 x sigma x sqrt(T) x S; exactly
+    E|S_T - S| when r = 0 and K = S). It includes ordinary movement as well as the earnings jump;
+    `term_structure_event` separates the two.
     """
     if S <= 0 or call_px < 0 or put_px < 0:
         raise ValueError("S must be positive and prices non-negative")

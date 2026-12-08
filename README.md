@@ -53,7 +53,8 @@ the app offers the stock price implied by put-call parity (about 309.31).
 Textbook: Hull, *Options, Futures, and Other Derivatives* (11th ed.), Ch. 15 (Black-Scholes-Merton),
 Ch. 19 (the Greek letters), Ch. 13 (trading strategies: straddles and strangles).
 - **Implied move** = (ATM call + ATM put) / S, in the first expiration after earnings. For an ATM
-  straddle the price equals the expected absolute move to expiry (tested numerically).
+  straddle the price approximately equals the expected absolute move to expiry (exactly, when
+  r = 0 and K = S; tested numerically).
 - **Break-evens at expiration**: K_put − D and K_call + D, with D = call + put paid per share.
 - **Implied volatility** of each option: backed out of its price with Black-Scholes-Merton (bisection).
 - **Scenarios**: move the stock by x%, shift every IV by the same number of vol points, take away the
@@ -68,7 +69,7 @@ Ch. 19 (the Greek letters), Ch. 13 (trading strategies: straddles and strangles)
   greeks; rates and vols as annual decimals in code (percent on screen); time in calendar days / 365.
 
 ## Tests
-Run `pytest` (69 tests; GitHub Actions runs them on every push). Each test names its independent reference:
+Run `pytest` (70 tests; GitHub Actions runs them on every push). Each test names its independent reference:
 - `tests/test_pricing.py`: Black-Scholes prices match Hull's textbook Ch. 15 example (c = 4.76, p = 0.81);
   put-call parity with and without dividends; call price matches a 1,000,000-path Monte Carlo
   (within 4 standard errors); every greek matches bump-and-reprice finite differences; call and put
@@ -86,7 +87,9 @@ Run `pytest` (69 tests; GitHub Actions runs them on every push). Each test names
   if IV falls 60 points); attribution vs. full repricing for a small move; ATM straddle = expected
   absolute move by numerical integration; IV-crush decomposition recovers known inputs; position
   greeks' units (per vol point, per day) by bump-and-reprice; parity-implied stock price (identity, and
-  a hand calculation on the AVGO quotes).
+  a hand calculation on the AVGO quotes); **the tab ④ example by numerical integration** (no
+  Black-Scholes formula): the entry IV reproduces the \$16.50 price, and the call is worth \$11.87
+  after +3.6%, −83 vol points and 3 days, so −\$463 per contract.
 - `tests/test_realized.py`: BMO/AMC windows on a small **synthetic** price series (hand-checkable,
   weekend skipped); summary statistics by hand; data helpers (mid price, ATM strike, expiry choice,
   BMO/AMC from the announcement time); snapshot save/load round trip; first reaction day skips the
@@ -140,7 +143,7 @@ details in `AI_LOG.md`.
 **Own-account commits (rubric criterion 7), for reviewers:**
 - Liam (liam5311): [`c491be7` Add AVGO market data snapshot (2026-12-07) and data notes](https://github.com/liam5311/earnings-straddle-simulator/commit/c491be7a3fd0567b141f7b82acc9bb68950d26ab), authored by liam5311 alone.
 - Temitade (tadeyemi226): [`47bb0be` Add DerivaGem implied vol check](https://github.com/liam5311/earnings-straddle-simulator/commit/47bb0be7bb325b043edbb93e84b27ed234348cc9), authored by tadeyemi226.
-Sal Scavello (salscavello): [`5bfa2d8` Fill in team table and contributions](https://github.com/liam5311/earnings-straddle-simulator/commit/5bfa2d8552d5811f2e1dce2f8a8434133676d4c9), authored by salscavello.
+- Sal Scavello (salscavello): [`5bfa2d8` Update README.md (team table and contributions)](https://github.com/liam5311/earnings-straddle-simulator/commit/5bfa2d8552d5811f2e1dce2f8a8434133676d4c9), authored by salscavello.
 
 ---
 

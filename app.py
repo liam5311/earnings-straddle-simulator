@@ -388,7 +388,9 @@ with tabs[2]:
     # 21 columns with a round step (1%, 2%, 2.5%, 3% or 4%) covering about 2.5x the implied move
     step = min([0.01, 0.02, 0.025, 0.03, 0.04], key=lambda s_: abs(s_ * 10 - min(0.4, 2.5 * move_imp)))
     moves = np.round(np.arange(-10, 11) * step, 4)
-    shifts = np.round(np.arange(-0.6, 0.11, 0.1), 2)
+    # rows every 10 vol points from the chosen scenario (or -60, if smaller) to +10, plus the chosen scenario itself
+    lo_row = min(-0.6, np.floor(vol_shift * 10) / 10)
+    shifts = np.unique(np.round(np.append(np.arange(lo_row, 0.11, 0.1), vol_shift), 2))
     shifts = shifts[min(leg.iv for leg in legs) + shifts > 0.02]  # keep every leg above the 1% floor
     grid = E.pnl_grid(legs, spot, moves, shifts, days_after, r, T0, q)
     long_df = grid.reset_index().melt(id_vars="vol_shift", var_name="move", value_name="pnl")
@@ -405,7 +407,8 @@ with tabs[2]:
     text = heat.mark_text(fontSize=10).encode(text=alt.Text("pnl:Q", format=",.0f"), color=alt.value("#191919"))
     st.altair_chart((heat + text).properties(height=360), width="stretch")
     st.caption(f"Valued {days_after} day(s) from now. Blue = gain, red = loss, in \\$ for the whole position. "
-               f"Every cell is a SCENARIO. The implied move is ±{move_imp * 100:.1f}%.")
+               f"Every cell is a SCENARIO. The implied move is ±{move_imp * 100:.1f}%. The {crush_pts:+d} pts row is "
+               "the IV change chosen in the sidebar.")
     if st.toggle("Show as a table"):
         tbl = grid.copy()
         tbl.index = ["0 pts" if abs(v) < 1e-9 else f"{v * 100:+.0f} pts" for v in tbl.index]
