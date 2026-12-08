@@ -1,6 +1,6 @@
 # Data notes: AVGO snapshot, Monday 2026-12-07
 
-Source: **Yahoo Finance** (finance.yahoo.com), public web pages, read on 2026-12-07 between
+Source: **Yahoo Finance** (finance.yahoo.com) web pages, viewable by anyone but not licensed for redistribution, read on 2026-12-07 between
 12:19 and 12:25 PM ET (17:19–17:25 UTC). Yahoo's Terms of Service give no right to redistribute
 this data (sections 2(h), 2(d)(9), 2(d)(10); see the Data section of the main README). This is a
 small course test sample, not intended for redistribution; we have not obtained Yahoo's written
@@ -12,6 +12,11 @@ is deliberately small (three expirations, strikes $265–$355, one ticker).
 | `yahoo_AVGO-options_2026-12-07.csv` | 150 | Bid, ask, last, volume, open interest for calls and puts expiring 2026-12-11 (74), 2026-12-18 (58) and 2027-01-15 (18), strikes 265–355 | Options page, one page per expiry, 12:19:28, 12:20:26 and 12:21:34 PM ET |
 | `yahoo_AVGO-prices_2026-12-07.csv` | 755 | Daily closes 2023-12-01 to 2026-12-04, split-adjusted (10-for-1 split, July 2024), not dividend-adjusted | Historical Data page |
 | `yahoo_AVGO-earnings_2026-12-07.csv` | 13 | Earnings dates Dec 2023 to Sep 2026, plus the next one (2026-12-09), all after the close (AMC) | Earnings calendar page |
+
+**How it was collected:** Claude (an AI assistant; see `AI_LOG.md`) opened the pages in a team member's
+browser and copied the table rows; the checksums below confirm the copy. Section 2(d)(9) of Yahoo's terms
+bars collecting data from its services by automated means; we record how this snapshot was made rather
+than claim otherwise.
 
 **Checks we did**
 - Each options page and the price history were copied with a checksum (row count and the sums of
