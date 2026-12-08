@@ -111,7 +111,8 @@ else:
 
 # ============================================================== sidebar: the trade ==========
 st.sidebar.header("2 · The trade")
-default_earn = next_earn[0].date() if next_earn else as_of + timedelta(days=2)
+# no known date: two business days ahead (a placeholder, never a weekend)
+default_earn = next_earn[0].date() if next_earn else (pd.Timestamp(as_of) + pd.offsets.BDay(2)).date()
 earn_date = st.sidebar.date_input("Earnings date", value=default_earn,
                                   help="From the company's investor-relations page. Check it.")
 timing_default = 1 if (next_earn and next_earn[1] == "AMC") or not next_earn else 0
@@ -123,15 +124,21 @@ if chain is not None:
     try:
         exp_default = first_expiry_after(expiries, earn_date)
     except ValueError:
-        st.error("No expiration in this data is after the earnings date. Pick another date or ticker.")
+        got = ", ".join(str(e) for e in expiries[:8]) or "none"
+        hint = ("Yahoo often rate-limits cloud servers and sends partial data: use the Saved snapshot."
+                if source.startswith("Live") else "Pick another date or ticker.")
+        st.error(f"No expiration in this data is after the earnings date ({earn_date}). "
+                 f"Expirations received: {got}. {hint}")
         st.stop()
     expiry = st.sidebar.selectbox("Expiration", [e for e in expiries if pd.Timestamp(e).date() > earn_date],
                                   help="Default: the first expiration after the earnings date.")
     expiry_date = pd.Timestamp(expiry).date()
 else:
-    first_friday = earn_date + timedelta(days=(4 - earn_date.weekday()) % 7 or 7)
+    # first Friday strictly after the first reaction day, so the position is valued before expiry
+    rd = first_reaction_day(earn_date, timing)
+    first_friday = rd + timedelta(days=(4 - rd.weekday()) % 7 or 7)
     expiry_date = st.sidebar.date_input("Expiration", value=first_friday,
-                                        help="Default: the first Friday after the earnings date.")
+                                        help="Default: the first Friday after the first trading reaction to earnings.")
 
 strategy = st.sidebar.selectbox("Strategy", ["Straddle", "Strangle"],
                                 help="Straddle: call + put at the same strike. Strangle: OTM put + OTM call.")
@@ -180,7 +187,7 @@ try:
         K_atm = st.sidebar.number_input("At-the-money strike K", value=float(round(spot)), min_value=0.01)
         atm_call = st.sidebar.number_input("ATM call price (\\$ per share)", value=5.20, min_value=0.01, step=0.05)
         atm_put = st.sidebar.number_input("ATM put price (\\$ per share)", value=5.12, min_value=0.01, step=0.05,
-                                  help="Default 5.12 makes the hypothetical call and put satisfy put-call parity.")
+                                  help="Default 5.12 keeps the hypothetical call and put close to put-call parity.")
     S_par = E.parity_spot(atm_call, atm_put, K_atm, r, T0, q)
     if chain is not None and st.sidebar.checkbox(
             f"Use the stock price implied by the options (\\${S_par:,.2f})",
@@ -269,6 +276,13 @@ st.markdown("**Why can an option lose money even when the stock moves the way yo
 st.caption(f"Data: {data_label}. Data date: {as_of}. Earnings {earn_date} ({timing}); "
            f"expiration {expiry_date} ({(expiry_date - as_of).days} calendar days). "
            f"Model: Black-Scholes-Merton, European exercise.")
+if days_after >= days_to_exp:
+    st.warning("**Valued at expiration.** The scenario date is the expiration date, so every option is worth its "
+               "payoff and the IV change has no effect. Pick a later expiration, or fewer days in the sidebar, "
+               "to see the IV crush.")
+if source.startswith("Saved") and not next_earn:
+    st.warning("This snapshot has no upcoming earnings date in its earnings file, so the date in the sidebar "
+               "is a placeholder. Set the real date from the company's investor-relations page.")
 if source == "Hypothetical example":
     st.warning("**Hypothetical example.** The default prices are made up for teaching. Choose "
                "*Saved snapshot* or *Live delayed quotes* in the sidebar for real market prices.")
@@ -380,7 +394,9 @@ with tabs[2]:
     # rows every 10 vol points from the chosen scenario (or -60, if smaller) to +10, plus the chosen scenario itself
     lo_row = min(-0.6, np.floor(vol_shift * 10) / 10)
     shifts = np.unique(np.round(np.append(np.arange(lo_row, 0.11, 0.1), vol_shift), 2))
-    shifts = shifts[min(leg.iv for leg in legs) + shifts > 0.02]  # keep every leg above the 1% floor
+    min_iv = min(leg.iv for leg in legs)
+    # keep rows where every leg stays above the 1% floor, and always the row chosen in the sidebar
+    shifts = shifts[(min_iv + shifts > 0.02) | np.isclose(shifts, vol_shift)]
     grid = E.pnl_grid(legs, spot, moves, shifts, days_after, r, T0, q)
     long_df = grid.reset_index().melt(id_vars="vol_shift", var_name="move", value_name="pnl")
     mlabel = lambda m: "0%" if abs(m) < 1e-12 else f"{m * 100:+.{0 if step != 0.025 else 1}f}%"  # noqa: E731
@@ -397,7 +413,8 @@ with tabs[2]:
     st.altair_chart((heat + text).properties(height=360), width="stretch")
     st.caption(f"Valued {days_after} day(s) from now. Blue = gain, red = loss, in \\$ for the whole position. "
                f"Every cell is a SCENARIO. The implied move is ±{move_imp * 100:.1f}%. The {crush_pts:+d} pts row is "
-               "the IV change chosen in the sidebar.")
+               "the IV change chosen in the sidebar."
+               + (" At that change some IVs hit the 1% floor, so they are priced at 1%." if min_iv + vol_shift <= E.MIN_VOL else ""))
     if st.toggle("Show as a table"):
         tbl = grid.copy()
         tbl.index = ["0 pts" if abs(v) < 1e-9 else f"{v * 100:+.0f} pts" for v in tbl.index]
@@ -417,7 +434,7 @@ with tabs[3]:
         view = st.radio("Your prediction", ["Stock goes UP → buy the ATM call", "Stock goes DOWN → buy the ATM put"])
         up = view.startswith("Stock goes UP")
         size = st.slider("How far it actually moves (%)", 0.0, 30.0, value=round(min(20.0, move_imp * 100 / 3), 1),
-                         step=0.5, help="Default: a third of the implied move: right direction, smaller than priced.")
+                         step=0.1, help="Default: a third of the implied move: right direction, smaller than priced.")
         move = size / 100 if up else -size / 100
     leg = atm_call_leg if up else atm_put_leg
     single = [leg]

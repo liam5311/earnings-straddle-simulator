@@ -62,8 +62,9 @@ the app offers the stock price implied by put-call parity (about 309.31).
   into AI tools. Keep it in `data/licensed/` (ignored by git) and run the app on it locally.
 
 ## Method
-Textbook: Hull, *Options, Futures, and Other Derivatives* (11th ed.), Ch. 15 (Black-Scholes-Merton),
-Ch. 19 (the Greek letters), Ch. 13 (trading strategies: straddles and strangles).
+Textbook: Hull, *Options, Futures, and Other Derivatives* (11th ed.): Ch. 15 (Black-Scholes-Merton, the
+example in the course template), "The Greek Letters" chapter, and the chapter on trading strategies
+involving options (straddles and strangles).
 - **Implied move** = (ATM call + ATM put) / S, in the first expiration after earnings. For an ATM
   straddle the price approximately equals the expected absolute move to expiry (exactly, when
   r = 0 and K = S; tested numerically).
@@ -90,7 +91,7 @@ Run `pytest` (70 tests; GitHub Actions runs them on every push). Each test names
   100,000 options, delta 0.522, gamma 0.066, vega 12.1, theta −4.31 per year (−0.0118 per day).
   **DerivaGem check** (Task C): implied vol of the AVGO Dec 11 310 call (S = 309.31, K = 310, r = 4%,
   T = 4/365, mid price \$16.50) matches DerivaGem 4.00a's 129.85%.
-- `tests/test_earnings.py`: **hand calculations on public market data**, the AVGO 310 straddle
+- `tests/test_earnings.py`: **hand calculations on market data**, the AVGO 310 straddle
   expiring 2026-12-11 from our Yahoo snapshot (S = 310.53, call mid 16.50, put mid 17.05; the mids are
   also recomputed from the file): straddle cost \$3,355, break-evens 276.45 / 343.55, implied move
   10.80%, payoffs at 330 and 300; strangle break-evens by hand; identities (long + short = 0, zero
@@ -139,6 +140,11 @@ streamlit run app.py
 - Theta and the greek attribution use today's (inflated) IV, so before the event "time decay" and the
   earnings jump are mixed together; the full repricing does not have this problem.
 - Each option's IV is floored at 1% after a shift, and the IV solver searches up to 500%.
+- Live mode is unreliable on the deployed app: Yahoo rate-limits cloud servers (HTTP 429) and may send
+  partial or no option data. The app then shows an error; the saved snapshot always works.
+- Live mode takes today's date as the data date, so on a weekend or before the open, time to expiry is
+  up to 3 days too short relative to the quotes, and IVs come out too high.
+- The earnings date must be after the data date, so a report due later today cannot be modelled.
 
 ## AI use
 Built with AI assistance (Claude, by Anthropic) under the rules in `AGENTS.md`: formulas in modules,

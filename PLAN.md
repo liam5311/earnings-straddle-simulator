@@ -18,7 +18,7 @@ every member's own commit, critic and examiner logged in AI_LOG.md.
   straddle as the event, double-counted normal volatility and gave a -87 point crush; replaced).
 - 2026-12-07: Data: Yahoo Finance (live via yfinance, plus a dated AVGO snapshot in data/); hypothetical
   defaults clearly labelled. AVGO reports Wed 2026-12-09 after the close (confirmed on Broadcom IR).
-- 2026-12-07: Critic run in a fresh session; 7 bugs fixed (dates, rounding, duplicates, sorting, labels),
+- 2026-12-07: Critic run in a fresh session; 11 findings: 7 fixed with a new test, 3 fixed without a new test, 1 partly fixed and documented (dates, rounding, duplicates, sorting, labels),
   put-call parity check added after the snapshot showed a 15-minute quote delay.
 
 ## Next steps

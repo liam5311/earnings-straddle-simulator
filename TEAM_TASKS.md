@@ -8,9 +8,9 @@ committing for you earns 0. Check that your username shows up under **Commits** 
 |---|---|---|
 | A. Real market data snapshot (AVGO) and data notes | **Done** (`data/`, commit by liam5311) | Liam |
 | B. Textbook check of the greeks (Hull's textbook, Greek Letters example) | **Done** (`tests/test_pricing.py`) | Liam |
-| D. Critic review and fixes | **Done** (AI_LOG.md section 2; 11 findings, 9 fixed with tests) | Liam |
+| D. Critic review and fixes | **Done** (AI_LOG.md section 2; first pass 11 findings: 7 fixed with a new test, 3 fixed without a new test, 1 partly fixed and documented; second pass 2026-12-08) | Liam |
 | C. DerivaGem check of an implied volatility | **Done** (`tests/test_pricing.py`, commit by tadeyemi226) | Temitade |
-| E. Team table, AI log rows and examiner practice | **Open** | Sal Scavello |
+| E. Team table, AI log rows and examiner practice | **Done** (README team table; AI_LOG.md section 3) | Sal Scavello |
 
 Before you start: accept the repository invitation (email or github.com/notifications).
 To work: **at home**, open the repo on github.com → **Code → Codespaces → Create codespace on main**.
@@ -57,7 +57,7 @@ next to your commit on GitHub (Actions runs all the tests).
 Suggested split for three people, using the **Saved snapshot** (AVGO, 2026-12-07):
 1. **Person 1: the question and the market's price.** Tab ① Implied move: the Dec 11 straddle costs
    \$33.55, so the market prices a ±10.8% move to expiration. The term-structure split says normal
-   volatility ~47% plus an earnings-day jump of ~10%. After the report, IV should fall from ~130% toward ~47%.
+   volatility ~47% plus an earnings-day jump (expected absolute size ~10%, standard deviation ~12.7%). After the report, IV should fall from ~130% toward ~47%.
 2. **Person 2: the trap.** Tab ④: buy the 310 call; AVGO rises 3.6%, the right direction; the IV crush
    (vega) and 3 days of theta outweigh the stock move and the call loses ~\$460. Then tab ③: the grid,
    and change one input live (short instead of long, or a strangle).

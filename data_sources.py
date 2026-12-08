@@ -175,5 +175,9 @@ def save_snapshot(ticker: str, live: dict, folder: Path = DATA_DIR) -> list[Path
              folder / f"yahoo_{t}-earnings_{day}.csv"]
     live["options"].to_csv(paths[0], index=False)
     live["closes"].rename("close").rename_axis("date").reset_index().to_csv(paths[1], index=False)
-    live["events"].to_csv(paths[2], index=False)
+    events = live["events"]
+    if live.get("next_earnings"):  # keep the upcoming report too: the app uses it as the default earnings date
+        d, timing = live["next_earnings"]
+        events = pd.concat([events, pd.DataFrame({"date": [pd.Timestamp(d)], "timing": [timing]})], ignore_index=True)
+    events.to_csv(paths[2], index=False)
     return paths
