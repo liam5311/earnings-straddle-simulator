@@ -14,6 +14,7 @@ to explain at the demo.
 | 2026-12-07 | Liam (liam5311) | Claude (Claude Opus 5.5, Anthropic) | Task B: test the greeks against Hull's textbook Greek Letters example (S0 = 49, K = 50, r = 5%, sigma = 20%, T = 20 weeks) | Kept; values are Hull's textbook values (delta 0.522, gamma 0.066, vega 12.1, theta -4.31/yr, value $240,000 per 100,000 options), cross-checked in publicly available notes that reproduce the example, not from the AI's memory | Our functions give 0.5216, 0.0655, 12.105, -4.305 and $2.4005: all within the stated tolerances |
 | 2026-12-07 | Liam (liam5311) | Claude (Claude Opus 5.5, Anthropic) | Task D: run the critic agent's instructions (.github/agents/critic.agent.md) in a separate, read-only session that had not seen the build; check and fix its findings | 11 findings: 7 fixed with a new test, 3 fixed without a new test, 1 partly fixed and documented (section 2) | Each fix has a test; 67 tests pass. The critic's own recomputation (separate Black-Scholes with erfc and Newton) matched the displayed ATM IV, greeks, P&L, break-even and crush to the cent |
 | 2026-12-07 | Liam (liam5311) | Claude (Claude Opus 5.5, Anthropic) | Use only market data (our Yahoo snapshot) and textbook values as test references, no course numbers; add backup screenshots for the demo | Replaced the hand-calculation tests with hand calculations on the public AVGO quotes from our Yahoo snapshot (straddle 33.55, break-evens 276.45 / 343.55, implied move 10.80%); theta check switched to a small time step (with 4 days left, theta changes too fast for a one-day step) | 68 tests pass; screenshots of every tab saved in `docs/demo-backup-screenshots.pdf` |
+| 2026-12-08 | Liam (liam5311) | Claude (Claude Opus 5.5, Anthropic) | Check the deployed app, re-run the critic in a separate read-only session, fix what holds up, and describe the Yahoo data use for a public repository | Kept the critic's findings after checking each (section 2, second pass); rejected nothing; wrote the terms note without claiming compliance, since publishing the snapshot is distribution whatever a note says | 76 tests pass; the deployed app checked by hand on the snapshot (tabs 1, 3, 4, 5 match the screenshots and the critic's independent numbers); live mode failure traced to Yahoo rate-limiting in the Streamlit log |
 | 2026-12-07 | Sal Scavello (salscavello) | Claude (Claude Opus 5.5, Anthropic) | Read TEAM_TASKS.md and explain Task E; draft the team contributions table | Kept the structure; edited the descriptions of each person's work | Checked usernames and commit links against the repo's commit history on GitHub |
 
 
@@ -40,6 +41,36 @@ Checked by the critic with no problem found: Black-Scholes and greeks with q, im
 4.76 / 0.81, the hand calculations, debit/credit and long/short signs, the 100 multiplier,
 percent inputs, theta per day and vega per point, the term-structure algebra, BMO/AMC windows, the
 mid/last fallback, the date-order guard, and the labelling of hypothetical inputs.
+
+### Second critic pass (2026-12-08, commit `41534dd`)
+
+A new read-only session ran `.github/agents/critic.agent.md` on the demo version. Its own Black-Scholes
+recomputation (erfc with a secant solver, none of our code) matched every snapshot number on screen:
+straddle 33.55, implied move 10.804%, IVs 124.87% / 134.28%, crush −82.8 points, tab ④ −\$462.94,
+grid cells, and the tab ⑤ statistics. `pytest`: 70 passed on `41534dd`; 76 passed after the fixes (`4e850f7`).
+
+| # | Finding | Severity | What we did | Test added | Commit |
+|---|---|---|---|---|---|
+| 1 | Hypothetical defaults valued the position at expiry on Tue 2026-12-08 (reaction day = expiry), so the IV crush had no effect; defaults could also put earnings on a weekend | high (demo) | Earnings default two business days ahead; default expiry = the Friday after the first reaction; warning whenever the scenario is valued at expiration | `test_hypothetical_defaults_value_the_position_before_expiry`, `test_warning_when_valued_at_expiration` | `867617b`, `4e850f7` |
+| 2 | Grid caption said the chosen IV row was shown when it had been dropped (IV below the 1% floor) | med | Chosen row always kept; caption notes when the 1% floor applies | `test_grid_always_keeps_the_chosen_iv_row` | `867617b`, `4e850f7` |
+| 3 | Download zip named by the UTC date | low | Download button removed | n/a | `483f5f3` |
+| 4 | Saved snapshots dropped the next earnings date, so snapshot mode fell back to a placeholder | med | `save_snapshot` keeps the next earnings date; the app warns when a snapshot has none | `test_save_snapshot_keeps_the_next_earnings_date` | `867617b`, `4e850f7` |
+| 5 | Live mode uses today's date even when quotes are older (weekend, before the open) | low | Not fixed; listed under Limitations | none | `867617b` |
+| 6 | `test_directional_call_can_lose_on_a_correct_call` built its expected value from `bs_call` | med | Added independent expected values: numerical integration, and the critic's 5.006 / 3.547 | same test | `4e850f7` |
+| 7 | Untested paths: later-expiry choice, parity box, strangle defaults, grid rows, live code | med | Tests added for the parity box, grid rows and a live fetch with no option chain; later-expiry choice and strangle defaults still untested | `test_parity_box_removes_the_iv_mismatch_warning`, `test_grid_always_keeps_the_chosen_iv_row`, `test_live_fetch_with_no_option_chain_raises_a_clear_error` | `4e850f7`, `351b8b7` |
+| 8 | Counts of fixed critic findings disagreed across files | low | One count everywhere: 7 fixed with a new test, 3 without a new test, 1 partly fixed and documented | n/a | `867617b` |
+| 9 | TEAM_TASKS showed Task E as open | low | Marked done | n/a | `867617b` |
+| 10 | Follow-up rows cited "this commit"; no pytest count recorded | low | Commit hashes and counts recorded (this section and section 3) | n/a | this entry |
+| 11 | Yahoo wording inconsistent ("public pages" vs no right to redistribute); collection method not stated | med | "Viewable by anyone but not licensed for redistribution" used throughout; `data/README.md` states that Claude copied the pages in a team member's browser and that section 2(d)(9) bars automated collection | n/a | `867617b`, `31811ae`, `2e6ad62` |
+| 12 | Chapter numbers not checked against the book (Greek letters, trading strategies) | low | Chapters now named by title; only Ch. 15 (from the course template) is numbered | n/a | `867617b`, `4e850f7` |
+| 13 | TEAM_TASKS called the jump "~10%" | low | Now "expected absolute size ~10%, standard deviation ~12.7%" | n/a | `867617b` |
+| J | Tab ④ slider step 0.5 could not return to the 3.6% default | low | Step 0.1 | n/a | `867617b` |
+| J | Earnings must be after the data date, so a report later today cannot be modelled | low | Listed under Limitations | n/a | `867617b` |
+
+Also found while checking the deployed app on 2026-12-08: live mode on Streamlit Community Cloud received
+prices and earnings dates but no usable option chain (the log shows Yahoo rate-limiting, HTTP 429), and the
+app showed a misleading message. Live fetch now raises a clear error, the message lists the expirations
+received, and the README notes that the saved snapshot is the reliable mode (`483f5f3`, `351b8b7`, `867617b`).
 
 ## 3. Examiner practice
 Before the demo, run the examiner agent with `RUBRIC.md` and paste its report here. Practice scores
@@ -92,9 +123,9 @@ accurate; each is listed with the commit that addressed it.
 | 2. Record the pytest summary for the reviewed commit | Yes | `pytest`: 70 passed (local run, commit `c6539e3`); GitHub Actions runs the same suite on every push | `c6539e3` |
 | 2. "67 tests" in TEAM_TASKS | Yes, confirmed | Updated to 70 | `df0408b` |
 | 3. IV grid stops at −60 points; default crush is −83 | Yes, confirmed | Grid now includes the IV change chosen in the sidebar (default −83) and extends below it; caption names that row; backup screenshots refreshed | `df0408b`, `c6539e3` |
-| 4. Permitted use asserted, not sourced | Yes, confirmed: Yahoo's Terms of Service give no right to redistribute (sections 2(h), 2(d)(9), 2(d)(10)) | README and `data/README.md` cite the terms; repository made **private** and the instructor (velthuis) invited; app to be shared with the team and instructor only | this commit |
-| 5. Follow-up from this practice not recorded | Yes | This table | this commit |
-| 5. Critic not re-run since `12ef676` | Open | Optional before the demo if time allows | n/a |
+| 4. Permitted use asserted, not sourced | Yes, confirmed: Yahoo's Terms of Service give no right to redistribute (sections 2(h), 2(d)(9), 2(d)(10)) | README and `data/README.md` cite the terms. The repository was made private briefly, then public again because the Streamlit app could not deploy from it. README now states that the repository and app are a course testing environment, the snapshot is a small sample not intended for redistribution, and Yahoo's written permission was not obtained; `data/README.md` states how the snapshot was collected; the public Download button was removed | `c4b7f70`, `64e452c`, `483f5f3`, `1ba7001`, `867617b`, `31811ae` |
+| 5. Follow-up from this practice not recorded | Yes | This table | `c4b7f70` |
+| 5. Critic not re-run since `12ef676` | Done | Second critic pass on `41534dd`, 2026-12-08 (section 2) | `867617b`, `4e850f7` |
 | 6. State units unprompted; Q3 follow-up (vega gap) | Team practice | Q3 answer: the vega bar uses today's vega (\$12.93 per point). After 3 days, with the call in the money and one day left, its vega is only about \$1.6–\$4.6 per point, so halving the crush moves the vega bar by \$530 (−\$1,073 to −\$543) but the real loss by only \$136 (−\$463 to −\$327) | n/a |
 | README formatting | Found while checking | Sal's own-commit line given its bullet and its GitHub title (`5bfa2d8` "Update README.md") | `df0408b` |
 
