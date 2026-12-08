@@ -44,22 +44,58 @@ mid/last fallback, the date-order guard, and the labelling of hypothetical input
 Before the demo, run the examiner agent with `RUBRIC.md` and paste its report here. Practice scores
 do not determine grades.
 
-- Date and commit reviewed:
-- Team members (3-5), GitHub usernames, and own-commit links:
-- Evidence inspected and evidence it could not see:
+- **Date and commit reviewed:** 2026-12-07, `8ccf4e7` on `main` (Claude Opus 5.5, examiner.agent.md, read-only)
+- **Team members, GitHub usernames, own-commit links:** Liam (liam5311) `c491be7`; Temitade (tadeyemi226) `47bb0be`; Sal Scavello (salscavello) `5bfa2d8`. All three checked on the GitHub commit pages: each author name links to that student's profile.
+- **Evidence inspected:** RUBRIC.md, README.md, AGENTS.md, AI_LOG.md, TEAM_TASKS.md, data/README.md and the three AVGO CSVs, pricing.py, earnings.py, app.py (in part), all four test files, git history, docs/demo-backup-screenshots.pdf (pages 4–5), and the Actions job for `e74aff1`. GitHub shows that job succeeded. Commits after `e74aff1` change only README.md and AI_LOG.md.
+- **Evidence it could not see:** the examiner did not open the live Streamlit app and did not run the team's tests. "69 passed" is the team's own report; the job page shows success but no count. The examiner recomputed some values with its own Black-Scholes code (not the team's): the DerivaGem IV, the tab ④ P&L and its break-even. Criterion 6 is based on typed answers in this practice, not the spoken demo.
+
+**Practice questions**
+1. *Implied move, units, cost (Liam).* Correct formula (33.55 / 310.53 = 10.80%), mid prices, first expiry after earnings; correctly said it covers the whole time to expiry, not only earnings day. **Needed a prompt:** first called \$33.55 the cost of one straddle; corrected to \$33.55 per share = \$3,355 per straddle (×100). First described the break-even at expiry; then correctly named the IV crush plus lost time value as the mechanism.
+2. *DerivaGem check (Temitade).* Correct: \$309.31 is the parity-implied price, on the same clock as the delayed option quotes; DerivaGem is separate software, so it is independent; a pass does not validate the inputs or the model. abs=0.001 = 0.1 vol point ≈ \$1.29 per contract; actual gap ≈ 0.002 vol points (confirmed by the examiner's own calculation).
+3. *Tab ④ attribution, changed input, failure case (Sal).* Correct signs (delta+gamma +\$657, vega −\$1,073, theta −\$610, full −\$463) and named vega as decisive. Half crush: −\$327, break-even 4.8% (confirmed). Correct explanation of the date-order error and its test. **Gap:** did not explain why the vega piece improves about \$530 but the full loss shrinks only \$136 (the greeks use today's vega; after 3 days, with the call in the money, real IV sensitivity is much smaller).
+4. *Limitation (Liam).* Correct: buy at ask, sell at bid, so the loss is worse than −\$463; spreads widen around earnings. Merged two limitations (the term-structure crush estimate vs one IV change for every option); feedback separated them.
+5. *Team decisions (Temitade).* Well-argued reason for the parity box being off by default; correctly predicted a bigger loss with the parity price (examiner's calculation, crush held at −83: about −\$571, break-even about 5.5%); holidays left as a documented limitation, with no holiday Dec 7–11.
 
 | Criterion | Level | Maximum | Awarded | Evidence and next step |
 |---|---|---|---|---|
-| 1. Finance | | 25 | | |
-| 2. Verification | | 25 | | |
-| 3. Working app | | 10 | | |
-| 4. Data and privacy | | 10 | | |
-| 5. Agent supervision | | 10 | | |
-| 6. Group presentation and demo (practice) | | 15 | | |
+| 1. Finance | 4 | 25 | 25.00 | Bounded question; method fits; hand values (\$3,355, 276.45/343.55, 10.80%) consistent; units and signs documented; observed, hypothetical and scenario inputs labelled; limitations not overstated. *Next:* `implied_move` docstring still says "earnings move" (should be "move to expiration"); README says the ATM straddle "equals" the expected absolute move, but it is approximately equal. |
+| 2. Verification | 3 | 25 | 21.25 | Hull Ch. 15 and Greek Letters example, DerivaGem IV, Monte Carlo, finite differences, parity, AVGO hand calculations, invalid-input and date tests, tolerances and limits explained, CI green. *Gap:* the value after the crush (tab ④ −\$463) has identity and direction checks but no independently sourced number. *Next:* price the 310 call in DerivaGem at S = 321.71, σ = 41.87%, T = 1/365, r = 4% and test the app against it; record the pytest summary line for the reviewed commit; fix "67 tests" in TEAM_TASKS. |
+| 3. Working app | 4 | 10 | 10.00 | AppTests (hypothetical warning, date-order error, AVGO snapshot, weekend valuation) passing in CI; clear run steps, requirements and sample data; 8-page backup PDF. Live app not opened by the examiner. *Next:* the grid's IV axis stops at −60 points while the default crush is −83; add that row or say so in the caption. |
+| 4. Data and privacy | 3 | 10 | 8.50 | Source, times, checksums, split adjustment, mid/last rule and earnings timing (checked against Broadcom releases) documented; licensed data and secrets git-ignored. *Gap:* permitted use is asserted, not sourced. *Next:* cite Yahoo's terms and state what the public app's live-quote mode and Download button republish. |
+| 5. Agent supervision | 3 | 10 | 8.50 | AI log rows give tool, model, changes and checks (e.g., double-counted crush caught); fresh read-only critic on `12ef676`; 11 findings, 9 fixed with named tests, 2 justified as limitations. *Gap:* follow-up from this practice not yet recorded; critic not re-run since `12ef676`. *Next:* log fixes from this report with commit hashes; re-run the critic on the demo version if time allows. |
+| 6. Group presentation and demo (practice) | 3 | 15 | 12.75 | All three answered; checks and decisions explained well (Q2, Q3, Q5). Prompting needed on \$ per share vs \$ per position (Q1); two limitations merged (Q4); vega vs repricing gap not explained (Q3). *Next:* each speaker states the units of their number unprompted and practises the Q3 follow-up. |
+
+**Team subtotal (criteria 1–6): 86.0 / 95**
 
 | Student | GitHub username | Own-account commit link | Criterion 7 (5 or 0) |
 |---|---|---|---|
-| | | | |
+| Liam | liam5311 | https://github.com/liam5311/earnings-straddle-simulator/commit/c491be7a3fd0567b141f7b82acc9bb68950d26ab | 5 |
+| Temitade | tadeyemi226 | https://github.com/liam5311/earnings-straddle-simulator/commit/47bb0be7bb325b043edbb93e84b27ed234348cc9 | 5 |
+| Sal Scavello | salscavello | https://github.com/liam5311/earnings-straddle-simulator/commit/5bfa2d8552d5811f2e1dce2f8a8434133676d4c9 | 5 |
+
+Practice total per student: 86.0 + 5 = **91.0 / 100** (Liam, Temitade, Sal).
+
+These are practice estimates against RUBRIC.md; the instructor determines grades. This review does not prove the app's numbers are correct, that privacy rules are met, or that every student understands the whole app.
+
+### Follow-up on this practice report (2026-12-07)
+
+We checked each point against the repository before acting. All of the "next" items below were
+accurate; each is listed with the commit that addressed it.
+
+| Examiner point | Checked? | What we did | Commit |
+|---|---|---|---|
+| 1. `implied_move` docstring says "earnings move" | Yes, confirmed | Now "move to expiration", with a pointer to the term-structure split | `df0408b` |
+| 1. README says the ATM straddle "equals" the expected absolute move | Yes, confirmed | Now "approximately equals (exactly, when r = 0 and K = S)" | `df0408b` |
+| 2. No independent number for the value after the crush (tab ④, −\$463) | Yes, confirmed | New test prices the call by numerical integration of the payoff (no Black-Scholes formula): entry IV reproduces \$16.50; value after the scenario \$11.8706; P&L −\$463 | `07e628b` |
+| 2. DerivaGem price at S = 321.71, σ = 41.87%, T = 1/365 | Open | Optional for the team: add DerivaGem's number as a second outside check | n/a |
+| 2. Record the pytest summary for the reviewed commit | Yes | `pytest`: 70 passed (local run, commit `c6539e3`); GitHub Actions runs the same suite on every push | `c6539e3` |
+| 2. "67 tests" in TEAM_TASKS | Yes, confirmed | Updated to 70 | `df0408b` |
+| 3. IV grid stops at −60 points; default crush is −83 | Yes, confirmed | Grid now includes the IV change chosen in the sidebar (default −83) and extends below it; caption names that row; backup screenshots refreshed | `df0408b`, `c6539e3` |
+| 4. Permitted use asserted, not sourced | Yes, confirmed: Yahoo's Terms of Service give no right to redistribute (sections 2(h), 2(d)(9), 2(d)(10)) | README and `data/README.md` cite the terms; repository made **private** and the instructor (velthuis) invited; app to be shared with the team and instructor only | this commit |
+| 5. Follow-up from this practice not recorded | Yes | This table | this commit |
+| 5. Critic not re-run since `12ef676` | Open | Optional before the demo if time allows | n/a |
+| 6. State units unprompted; Q3 follow-up (vega gap) | Team practice | Q3 answer: the vega bar uses today's vega (\$12.93 per point). After 3 days, with the call in the money and one day left, its vega is only about \$1.6–\$4.6 per point, so halving the crush moves the vega bar by \$530 (−\$1,073 to −\$543) but the real loss by only \$136 (−\$463 to −\$327) | n/a |
+| README formatting | Found while checking | Sal's own-commit line given its bullet and its GitHub title (`5bfa2d8` "Update README.md") | `df0408b` |
 
 Use the level conversion in `RUBRIC.md`. Mark evidence the examiner could not see "not assessed",
 and report a complete total only when every criterion is assessed.

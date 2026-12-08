@@ -34,9 +34,18 @@ labelled assumption/scenario. The default inputs are **hypothetical** and labell
 
 | File in `data/` | Source | Date and time saved | Terms of use: can it be public? |
 |---|---|---|---|
-| `yahoo_AVGO-options_2026-12-07.csv` | Yahoo Finance options pages; quotes delayed 15 min; 3 expirations (2026-12-11, 2026-12-18, 2027-01-15), strikes 265–355 | 2026-12-07, 12:19–12:21 PM ET (17:19 UTC) | Public Yahoo pages, used for a non-commercial class project; kept small |
+| `yahoo_AVGO-options_2026-12-07.csv` | Yahoo Finance options pages; quotes delayed 15 min; 3 expirations (2026-12-11, 2026-12-18, 2027-01-15), strikes 265–355 | 2026-12-07, 12:19–12:21 PM ET (17:19 UTC) | No: Yahoo grants no right to redistribute (below); repository kept private |
 | `yahoo_AVGO-prices_2026-12-07.csv` | Yahoo Finance historical data: daily closes 2023-12-01 to 2026-12-04, split-adjusted, not dividend-adjusted | 2026-12-07 | Same |
 | `yahoo_AVGO-earnings_2026-12-07.csv` | Yahoo Finance earnings calendar; all after the close (AMC), **checked against Broadcom's press releases** for 2025-12-11, 2026-09-02 and the next report, 2026-12-09 | 2026-12-07 | Same |
+
+**Terms of use.** Yahoo's [Terms of Service](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html)
+give no right to redistribute its content. Without written permission, users may not distribute or
+transmit it (section 2(h)), collect data from the services by automated means (2(d)(9)), or use its data
+to create a database or archive (2(d)(10)). We therefore keep this repository **private**, shared only with
+the team and the instructor (velthuis), and use the snapshot only for this course project. The deployed app
+is for the team and the instructor only (Streamlit → Share). Its live mode reads delayed quotes through
+`yfinance`, an unofficial library that reads Yahoo's pages, and its *Download this snapshot* button
+packages the same data: both are for in-class demonstration only.
 
 Details, checksums and caveats are in [`data/README.md`](data/README.md). In short: the stock price
 (310.53, real time) and the option quotes (delayed 15 minutes) are from slightly different moments, so
@@ -46,7 +55,7 @@ the app offers the stock price implied by put-call parity (about 309.31).
   laptop). In the live app, **Download this snapshot** gives the same three files.
 - Prices used are the **mid** of bid and ask. If there is no valid bid/ask, the last trade is used
   and flagged in the *Quotes used* table.
-- Licensed data (Bloomberg, FactSet, Risk.net, WRDS, ...) does not go into this public repository or
+- Licensed data (Bloomberg, FactSet, Risk.net, WRDS, ...) does not go into this repository or
   into AI tools. Keep it in `data/licensed/` (ignored by git) and run the app on it locally.
 
 ## Method
