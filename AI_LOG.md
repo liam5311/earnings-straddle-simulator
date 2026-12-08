@@ -16,6 +16,7 @@ to explain at the demo.
 | 2026-12-07 | Liam (liam5311) | Claude (Claude Opus 5.5, Anthropic) | Use only public data and textbook values as test references; add backup screenshots for the demo | Replaced the hand-calculation tests with hand calculations on the public AVGO quotes from our Yahoo snapshot (straddle 33.55, break-evens 276.45 / 343.55, implied move 10.80%); theta check switched to a small time step (with 4 days left, theta changes too fast for a one-day step) | 68 tests pass; screenshots of every tab saved in `docs/demo-backup-screenshots.pdf` |
 | 2026-12-07 | Sal Scavello (salscavello) | Claude (Claude Opus 5.5, Anthropic) | Read TEAM_TASKS.md and explain Task E; draft the team contributions table | Kept the structure; edited the descriptions of each person's work | Checked usernames and commit links against the repo's commit history on GitHub |
 
+
 ## 2. Critic review
 Run the critic agent in a **new chat session**, before each milestone and before the demo. Log every
 finding, including the ones you decide not to fix, and say why. Check each finding yourself: a
@@ -99,3 +100,13 @@ accurate; each is listed with the commit that addressed it.
 
 Use the level conversion in `RUBRIC.md`. Mark evidence the examiner could not see "not assessed",
 and report a complete total only when every criterion is assessed.
+
+### Practice questions and answers
+
+**Question 3 (changed input or failure case), answered by Sal Scavello (salscavello).** Tab ④ on the AVGO snapshot: buy the 310 call, AVGO rises about 3.6%, and the call still loses about $460.
+
+**(a) Which P&L pieces are positive or negative, and which decides the result?** On tab 4 the 310 call costs $1,650. AVGO goes up 3.6%, and the stock move (delta + gamma) adds about +$657. The IV crush (vega) is the biggest negative at about −$1,073. Three days of time decay (theta) costs about −$610. Vega is the piece that decides the result. Fully repriced, the call loses $463, even though we got the direction right. The pieces are only an approximation, so the app also shows an "approximation error" bar of about +$563 to close the gap to the real, fully repriced −$463.
+
+**(b) Changed input: half the IV drop.** If the crush were half as big (−42 vol points instead of −83), only the vega piece changes. It shrinks from −$1,073 to about −$543, so the P&L moves up. The loss drops from $463 to $327, but it's still a loss. The move needed to break even falls from 5.1% to about 4.8%.
+
+**(c) Failure case: earnings date after expiration.** If the earnings date is after expiration, the app shows an error ("Dates must be in order") and no numbers at all. An option that expires before the report never sees the earnings move or the IV crush, so any P&L it showed would be meaningless and could mislead someone. `test_dates_out_of_order_show_an_error_not_a_number` in `tests/test_app.py` checks that the app shows the error and no results.
