@@ -100,8 +100,8 @@ def test_implied_vol_rejects_price_below_intrinsic():
 
 
 # ---- Textbook check of the greeks (TEAM_TASKS.md, Task B)
-# Hull, Options, Futures, and Other Derivatives, "The Greek Letters" chapter (Ch. 19 in the 11th ed.;
-# Ch. 17 in the 7th ed.) worked example: a bank sells a European call on 100,000 shares,
+# Hull, Options, Futures, and Other Derivatives, "The Greek Letters" chapter (Ch. 17 in the 7th
+# ed., as the notes below cite it) worked example: a bank sells a European call on 100,000 shares,
 # S0 = 49, K = 50, r = 5%, sigma = 20%, T = 20 weeks = 20/52 = 0.3846 years, no dividends.
 # Hull's values for this example: Black-Scholes value $240,000 for 100,000 options (= $2.40 per share);
 # delta = 0.522, gamma = 0.066, theta = -4.31 per year (-0.0118 per calendar day), vega = 12.1 per 1.00

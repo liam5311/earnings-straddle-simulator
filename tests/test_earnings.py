@@ -11,7 +11,7 @@ from earnings import (
 )
 from pricing import bs_call, bs_put
 
-# ---- Hand calculations on public market data: the AVGO 310 straddle expiring 2026-12-11, from our
+# ---- Hand calculations on market data: the AVGO 310 straddle expiring 2026-12-11, from our
 # Yahoo Finance snapshot (data/yahoo_AVGO-options_2026-12-07.csv), at the mid of bid and ask:
 #   call 310: bid 16.40, ask 16.60 -> mid 16.50;  put 310: bid 16.95, ask 17.15 -> mid 17.05
 #   stock 310.53 (Yahoo, 12:19:28 PM ET), one contract = 100 shares.
@@ -126,6 +126,12 @@ def test_directional_call_can_lose_on_a_correct_call():
     expected = (bs_call(103, 100, r, 0.30, 6 / 365) - premium) * 100
     assert pnl == pytest.approx(expected, abs=1e-6)
     assert pnl < 0
+    # Independent of bs_call (added after the second critic pass): the same two prices by numerical
+    # integration of the payoff, and as recomputed by the critic's separate implementation (5.006, 3.547)
+    assert premium == pytest.approx(_call_by_integration(S, K, r, 0.90, T), abs=1e-4)
+    assert premium == pytest.approx(5.006, abs=0.001)
+    assert bs_call(103, 100, r, 0.30, 6 / 365) == pytest.approx(_call_by_integration(103, 100, r, 0.30, 6 / 365), abs=1e-4)
+    assert bs_call(103, 100, r, 0.30, 6 / 365) == pytest.approx(3.547, abs=0.001)
 
 
 def test_attribution_small_move_matches_full_reprice():

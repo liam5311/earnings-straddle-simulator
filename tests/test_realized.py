@@ -171,3 +171,13 @@ def test_live_fetch_with_no_option_chain_raises_a_clear_error(monkeypatch):
     monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=FakeTicker))
     with pytest.raises(ValueError, match="no option expirations"):
         fetch_live("AVGO")
+
+
+def test_save_snapshot_keeps_the_next_earnings_date(tmp_path):
+    # Found in the second critic pass: saved snapshots dropped the upcoming report, so the app fell back
+    # to a placeholder date. The next earnings date is now written with the past events.
+    live = {"snapshot_utc": "2026-12-07 17:19 UTC", "options": pd.DataFrame(columns=["ticker"]), "closes": CLOSES,
+            "events": pd.DataFrame({"date": [pd.Timestamp("2026-09-02")], "timing": ["AMC"]}),
+            "next_earnings": (pd.Timestamp("2026-12-09"), "AMC")}
+    ev = load_events(save_snapshot("x", live, tmp_path)[2])
+    assert list(ev["date"].dt.strftime("%Y-%m-%d")) == ["2026-09-02", "2026-12-09"]

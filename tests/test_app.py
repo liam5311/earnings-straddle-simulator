@@ -71,8 +71,50 @@ def test_friday_after_close_is_valued_on_monday():
 def test_three_day_expiry_can_be_valued_at_expiry():
     # Arithmetic: int(3 / 365 * 365) == 2 in floating point, which used to cap the slider at 2 days
     at = run_app()
-    today = at.sidebar.date_input[0].value - pd.Timedelta(days=2)
+    today = pd.Timestamp.now(tz="America/New_York").date()  # the app's data date in hypothetical mode
     at.sidebar.date_input[0].set_value(today + pd.Timedelta(days=1)).run()
     at.sidebar.date_input[1].set_value(today + pd.Timedelta(days=3)).run()
     assert not at.exception and not at.error
     assert at.sidebar.slider[0].max == 3
+
+
+# ---- added after the second critic pass (AI_LOG.md, section 2)
+
+def test_hypothetical_defaults_value_the_position_before_expiry():
+    # On Tue 2026-12-08 the old defaults put the first reaction (Fri) on the expiry date (Fri), so the
+    # IV crush had no effect. Now: earnings two business days ahead, expiry the Friday after the reaction.
+    at = run_app()
+    assert pd.Timestamp(at.sidebar.date_input[0].value).weekday() < 5  # never a weekend
+    days = at.sidebar.slider[0]
+    assert days.value < days.max  # valued before expiration
+    assert not any("Valued at expiration" in w.value for w in at.warning)
+
+
+def test_warning_when_valued_at_expiration():
+    at = run_app()
+    at.sidebar.slider[0].set_value(at.sidebar.slider[0].max).run()
+    assert any("Valued at expiration" in w.value for w in at.warning)
+
+
+def test_parity_box_removes_the_iv_mismatch_warning():
+    # AVGO snapshot: at the quoted 310.53 the 310 call and put imply 124.9% vs 134.3% (warning shown);
+    # at the parity-implied price (309.31) they agree and the warning goes away.
+    at = run_app()
+    at.sidebar.radio[0].set_value("Saved snapshot (data/ folder)").run()
+    assert any("Check:" in w.value for w in at.warning)
+    at.sidebar.checkbox[0].set_value(True).run()
+    assert not at.exception and not at.error
+    assert not any("Check:" in w.value for w in at.warning)
+
+
+def test_grid_always_keeps_the_chosen_iv_row():
+    # Hypothetical call and put at 3.00 (ATM IV about 60-80%) with the IV change at -100 points:
+    # the old grid dropped that row while the caption said it was shown.
+    at = run_app()
+    by_label = lambda start: next(n for n in at.sidebar.number_input if n.label.startswith(start))  # noqa: E731
+    by_label("ATM call price").set_value(3.0).run()
+    by_label("ATM put price").set_value(3.0).run()
+    at.sidebar.slider[1].set_value(-100).run()
+    at.toggle[0].set_value(True).run()
+    rows = [list(d.value.index) for d in at.dataframe if any("pts" in str(i) for i in d.value.index)]
+    assert rows and "-100 pts" in rows[0]
