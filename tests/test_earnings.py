@@ -237,3 +237,28 @@ def test_parity_spot_recovers_the_stock_price():
     # Hand calc with the AVGO snapshot mids (2026-12-07): c = 16.50, p = 17.05, K = 310, r = 4%, 4 days:
     # S = 16.50 - 17.05 + 310 e^(-0.04 x 4/365) = -0.55 + 309.864 = 309.31
     assert parity_spot(16.50, 17.05, 310, 0.04, 4 / 365) == pytest.approx(309.31, abs=0.005)
+
+
+def _call_by_integration(S, K, r, sigma, T):
+    # Another method (no Black-Scholes formula): discounted expected payoff under the risk-neutral
+    # lognormal distribution, integrated numerically over the standard normal with the trapezoid rule.
+    z = np.linspace(-12, 12, 400_001)
+    dens = np.exp(-z**2 / 2) / sqrt(2 * pi)
+    ST = S * np.exp((r - 0.5 * sigma**2) * T + sigma * sqrt(T) * z)
+    f = np.maximum(ST - K, 0.0) * dens
+    return float(np.exp(-r * T) * np.sum((f[1:] + f[:-1]) / 2 * np.diff(z)))
+
+
+def test_tab4_example_matches_numerical_integration():
+    # The app's central example (tab 4, AVGO snapshot, defaults): buy the 2026-12-11 310 call at the
+    # $16.50 mid with S = 310.53 and 4 days left; AVGO +3.6%, IV -83 vol points, valued 3 days later.
+    # Added after the examiner practice: the value after the crush now has an expected number that
+    # does not come from our Black-Scholes code.
+    leg = make_leg("call", K, C, S0, R, T0)
+    # 1) the entry IV the app backs out really reproduces the $16.50 market price
+    assert _call_by_integration(S0, K, R, leg.iv, T0) == pytest.approx(C, abs=1e-4)
+    # 2) the call's value in the scenario, and the P&L per contract (x 100 shares)
+    after = _call_by_integration(S0 * 1.036, K, R, leg.iv - 0.83, T0 - 3 / 365)
+    assert after == pytest.approx(11.8706, abs=1e-3)  # about $11.87 per share
+    assert scenario_pnl([leg], S0, 0.036, -0.83, 3, R, T0) == pytest.approx((after - C) * 100, abs=0.05)
+    assert (after - C) * 100 == pytest.approx(-463, abs=0.5)  # the -$463 in the demo
