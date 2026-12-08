@@ -1,7 +1,9 @@
 # Data notes: AVGO snapshot, Monday 2026-12-07
 
 Source: **Yahoo Finance** (finance.yahoo.com), public web pages, read on 2026-12-07 between
-12:19 and 12:25 PM ET (17:19–17:25 UTC). Used for a non-commercial class project. The snapshot
+12:19 and 12:25 PM ET (17:19–17:25 UTC). Yahoo's Terms of Service give no right to redistribute
+this data (sections 2(h), 2(d)(9), 2(d)(10); see the Data section of the main README), so the
+repository is private and the snapshot is used only for this course project. The snapshot
 is deliberately small (three expirations, strikes $265–$355, one ticker).
 
 | File | Rows | What it holds | Read from |
