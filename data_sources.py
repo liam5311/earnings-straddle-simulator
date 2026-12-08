@@ -129,6 +129,10 @@ def fetch_live(ticker: str, price_years: int = 5) -> dict:
     closes.index = pd.to_datetime(closes.index).tz_localize(None).normalize()
     spot = float(closes.iloc[-1])
     expiries = list(t.options)
+    if not expiries:
+        # Yahoo often returns no option chain to cloud servers (e.g. Streamlit Community Cloud)
+        raise ValueError(f"Yahoo returned no option expirations for {ticker!r}; it often blocks cloud "
+                         "servers. Use the saved snapshot, or try again later")
     rows = []
     for exp in expiries[:8]:
         chain = t.option_chain(exp)
@@ -139,6 +143,8 @@ def fetch_live(ticker: str, price_years: int = 5) -> dict:
                              "last": o["lastPrice"], "volume": o.get("volume"),
                              "open_interest": o.get("openInterest")})
     options = pd.DataFrame(rows, columns=OPTION_COLUMNS)
+    if options.empty:
+        raise ValueError(f"Yahoo returned no option quotes for {ticker!r}. Use the saved snapshot, or try again later")
     events, next_earn = pd.DataFrame(columns=["date", "timing"]), None
     try:
         ed = t.get_earnings_dates(limit=24)

@@ -7,8 +7,6 @@ data_sources.py. Run with:  streamlit run app.py   (see docs/streamlit.md)
 """
 from __future__ import annotations
 
-import io
-import zipfile
 from datetime import timedelta
 
 import altair as alt
@@ -55,7 +53,8 @@ source = st.sidebar.radio(
     "Where do the option prices come from?",
     ["Hypothetical example", "Saved snapshot (data/ folder)", "Live delayed quotes (Yahoo Finance)"],
     help="Hypothetical numbers are for learning only. Snapshots are dated files saved in the repo. "
-         "Live quotes are delayed about 15 minutes and are not saved unless you download them.",
+         "Live quotes are delayed about 15 minutes and are not saved. Yahoo often sends no option data "
+         "to cloud servers, so the saved snapshot is the reliable choice.",
 )
 
 chain = None          # option quotes, one row per contract (columns as in data_sources.OPTION_COLUMNS)
@@ -109,16 +108,6 @@ else:
     as_of = pd.Timestamp.now(tz="America/New_York").date()  # exchange time, not the server clock
     data_label = (f"Yahoo Finance delayed quotes for {ticker}, downloaded {live['snapshot_utc']}. "
                   "Spot = latest price in Yahoo's daily history (intraday while the market is open).")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        day = live["snapshot_utc"][:10]
-        zf.writestr(f"yahoo_{ticker}-options_{day}.csv", chain.to_csv(index=False))
-        zf.writestr(f"yahoo_{ticker}-prices_{day}.csv",
-                    closes.rename("close").rename_axis("date").reset_index().to_csv(index=False))
-        zf.writestr(f"yahoo_{ticker}-earnings_{day}.csv", events.to_csv(index=False))
-    st.sidebar.download_button("Download this snapshot (3 CSVs, zip)", buf.getvalue(),
-                               file_name=f"yahoo_{ticker}_{day}.zip",
-                               help="Unzip into data/ and commit, so the app works without internet.")
 
 # ============================================================== sidebar: the trade ==========
 st.sidebar.header("2 · The trade")
